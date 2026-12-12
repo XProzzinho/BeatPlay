@@ -18,8 +18,30 @@ object Party {
 
     // festa ligada por padrão: o QR já aparece na tela inicial do BeatTV
     // ("party_on2": quem tinha encerrado a festa numa versão antiga volta com ela ligada)
-    val on: Boolean get() = prefs().getBoolean("party_on2", true)
+    val on: Boolean get() = prefs().getBoolean("party_on2", true) && Hub.centralTv() == null
 
+    // ---------------------------------------------------------------- festa da TV central
+
+    /** manda um ajuste pra festa da TV central */
+    fun tvCfg(j: JSONObject) { Hub.centralTv()?.send(j.put("t", "tvpartycfg")) }
+
+    /** põe um vídeo do YouTube na fila da festa da TV central (pelo endereço dela) */
+    fun requestOnTv(videoId: String, by: String?): String? {
+        val tv = Hub.centralTv() ?: return "Nenhuma TV com a festa ligada"
+        val url = tv.party?.optString("url")?.takeIf { it.startsWith("http") } ?: return "A TV ainda não mandou o endereço da festa"
+        return try {
+            val c = java.net.URL("$url/link").openConnection() as java.net.HttpURLConnection
+            c.requestMethod = "POST"; c.doOutput = true; c.connectTimeout = 4000; c.readTimeout = 15000
+            c.setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
+            val pin = tv.party?.optString("pin") ?: ""
+            val body = "u=" + java.net.URLEncoder.encode("https://youtu.be/$videoId", "UTF-8") +
+                "&n=" + java.net.URLEncoder.encode(by ?: "", "UTF-8") + "&pin=" + pin
+            c.outputStream.use { it.write(body.toByteArray()) }
+            val code = c.responseCode
+            val txt = (if (code in 200..299) c.inputStream else c.errorStream)?.use { it.readBytes().toString(Charsets.UTF_8) } ?: ""
+            if (code in 200..299) null else (try { JSONObject(txt).optString("erro") } catch (_: Exception) { "" }).ifBlank { "A TV não aceitou (erro $code)" }
+        } catch (_: Exception) { "Não consegui falar com a TV" }
+    }
     /** grupo de TVs que recebe as músicas da festa */
     val group: String get() = prefs().getString("party_group", null)?.takeIf { it in Hub.groups } ?: Hub.active.group
     @Volatile var added = 0; private set
@@ -146,15 +168,10 @@ object Party {
 
     @Volatile private var autoBusy = false
     @Volatile private var autoFor = -1
-    @Volatile private var autoRetryAt = 0L
-    /** se não achar nada parecido: procura dessas (e se nem isso der, repete uma das mais tocadas) */
-    private val AUTO_FALLBACK = listOf("sertanejo mais tocadas", "funk mais tocadas", "pagode mais tocados", "forró mais tocados", "piseiro mais tocados")
 
-    /** a fila vai acabar: escolhe uma música parecida ou das mais tocadas.
-     *  force = a música já acabou e não tem nada na fila: tenta de novo na hora */
-    fun autoNext(cur: Hub.Item, force: Boolean = false) {
-        if (autoBusy) return
-        if (!force && (autoFor == cur.qid || System.currentTimeMillis() < autoRetryAt)) return
+    /** a fila vai acabar: escolhe uma música parecida ou das mais tocadas */
+    fun autoNext(cur: Hub.Item) {
+        if (autoBusy || autoFor == cur.qid) return
         autoBusy = true; autoFor = cur.qid
         Thread {
             try {
@@ -177,24 +194,11 @@ object Party {
                     }
                 }
                 if (pick == null && top.isNotEmpty()) pick = top.random().toItem()
-                // nada parecido nem histórico: pega uma das mais tocadas do Brasil
-                if (pick == null) for (q in AUTO_FALLBACK.shuffled()) {
-                    val f = try { MusicAi.search(q, 10) } catch (_: Exception) { emptyList() }
-                    f.filter { "yt:${it.id}" !in skip && it.durMs in 60_000..600_000 }.randomOrNull()?.let {
-                        pick = Hub.Item("youtube", it.id, it.title.take(80), durMs = it.durMs, thumb = MusicAi.cover(it.id), by = Hub.AUTO_DJ)
-                    }
-                    if (pick != null) break
-                }
-                // último recurso: repete uma das que já tocaram aqui
-                if (pick == null) pick = Library.mostPlayed(60).map { it.song }.filter { it.kind == "youtube" && it.url != cur.url }.randomOrNull()?.toItem()
-                val p = pick
-                if (p == null) { autoFor = -1; autoRetryAt = System.currentTimeMillis() + 15_000 } // sem internet: tenta de novo daqui a pouco
-                else {
+                pick?.let { p ->
                     val item = if (p.auto) p else p.copy(by = Hub.AUTO_DJ)
                     if (Hub.sessionFor(group).queue.isEmpty()) Hub.enqueueIn(group, item)
                 }
             } catch (_: Exception) {
-                autoFor = -1; autoRetryAt = System.currentTimeMillis() + 15_000
             } finally { autoBusy = false }
         }.start()
     }
@@ -243,6 +247,16 @@ object Party {
         send(out, status, "application/json; charset=utf-8", j.toString().toByteArray())
 
     fun handle(out: OutputStream, method: String, path: String, query: String, inp: InputStream, bodyLen: Long, ip: String = "") {
+        // a festa agora é da TV: quem abrir a página do celular vai pra página da TV
+        val tvUrl = Hub.centralTv()?.party?.optString("url")?.takeIf { it.startsWith("http") }
+        if (tvUrl != null) {
+            if (path == "/festa" || path == "/festa/") {
+                out.write(("HTTP/1.1 302 Found\r\nLocation: $tvUrl\r\nContent-Length: 0\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n").toByteArray())
+                out.flush(); return
+            }
+            json(out, JSONObject().put("on", false).put("moved", tvUrl).put("erro", "A festa agora fica na TV. Abrindo a página dela…"), "409 Conflict")
+            return
+        }
         if (path == "/festa" || path == "/festa/") {
             val html = Hub.app.assets.open("festa.html").use { it.readBytes() }
             send(out, "200 OK", "text/html; charset=utf-8", html)

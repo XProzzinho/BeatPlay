@@ -176,6 +176,7 @@ object Hub {
     @Volatile var liveGroup = "Principal"; private set
     @Volatile var lastError: String? = null
     /** legenda escolhida antes de transmitir */
+    @Volatile var pendingSub: Sub? = null
     /** arquivo de legenda do celular servido em /sub */
     @Volatile var subUri: Uri? = null
 
@@ -189,6 +190,8 @@ object Hub {
     fun setBootStart(on: Boolean) { prefs().edit().putBoolean("boot_start", on).apply(); sendCfgAll() }
     private fun cfgMsg(g: String) = JSONObject().put("t", "cfg").put("quality", quality).put("sync", tvSyncOn(g)).put("boot", bootStart).put("lock", tvLock)
 
+    /** TV que é a central da festa (a primeira ligada que contou a festa dela) */
+    fun centralTv(): TvConn? = tvs.firstOrNull { it.enabled && it.central && it.party != null }
 
     /** TVs travadas: ninguém mexe nelas pelo controle nem pelo toque */
     val tvLock: Boolean get() = prefs().getBoolean("tv_lock", false)
@@ -310,9 +313,6 @@ object Hub {
             if (cur != null && playing && queue.isEmpty() && cur.durMs > 30_000 && now() > baseAt &&
                 cur.durMs - position() in 1..45_000 && Party.on && Party.autoDj && active.group == Party.group &&
                 !(currentIndex >= 0 && currentIndex + 1 < tracks.size)) Party.autoNext(cur)
-            // a música acabou e a fila ficou vazia (a escolha falhou): o DJ automático tenta de novo
-            if (cur != null && !playing && endedHandled && queue.isEmpty() && Party.on && Party.autoDj &&
-                active.group == Party.group && tickCount % 4 == 1) Party.autoNext(cur)
             if (cur != null && playing && cur.durMs > 0 && position() >= cur.durMs && now() > baseAt) {
                 if (basePos + (now() - baseAt) > cur.durMs + 400) onEnded(sessionId)
             }
@@ -389,9 +389,14 @@ object Hub {
             send(JSONObject().put("t", "beep").put("at", at).put("freq", freq).put("ms", 120))
         @Volatile var enabled: Boolean = true
         @Volatile var group: String = "Principal"
+        /** TV que é a central da festa (BeatTV novo): ela cuida da fila sozinha */
+        @Volatile var central = false
+        /** festa da TV: link do QR, senha e ajustes (o que a TV contou) */
+        @Volatile var party: JSONObject? = null
         /** manda pra essa TV o que o grupo dela está tocando */
         fun sendCurrent() {
-            current?.let { send(loadMsg(it)); send(stateMsg()) }
+            // TV central: só manda se o celular estiver mesmo tocando algo (senão atrapalha a festa dela)
+            if (!central || playing) current?.let { send(loadMsg(it)); send(stateMsg()) }
             if (caixinha && liveGroup == group) send(audioMsg(true))
             if (mirroring && liveGroup == group) send(mirrorMsg(true))
         }
@@ -447,6 +452,7 @@ object Hub {
                         "ping" -> send(JSONObject().put("t", "pong").put("c", j.optLong("c")).put("s", now()))
                         "hello" -> {
                             name = j.optString("name", name)
+                            central = j.optBoolean("central")
                             adj = prefs().getInt("adj_$name", 0)
                             enabled = prefs().getBoolean("on_$name", true)
                             vol = prefs().getInt("vol_$name", 100)
@@ -461,6 +467,17 @@ object Hub {
                         }
                         "info" -> onInfo(j.optInt("id"), j.optLong("dur"))
                         // destravaram a TV pelo código secreto do controle
+                        "tvparty" -> { party = j; notifyUi() }
+                        // a TV não achou a música: o celular procura e devolve
+                        "search" -> {
+                            val me = this
+                            thread(isDaemon = true) {
+                                val list = try { MusicAi.findAll(j.optString("q")) } catch (_: Exception) { emptyList() }
+                                val arr = org.json.JSONArray()
+                                list.forEach { f -> arr.put(JSONObject().put("id", f.id).put("title", f.title).put("canal", f.channel).put("dur", f.durMs)) }
+                                me.send(JSONObject().put("t", "searchres").put("rid", j.optInt("rid")).put("list", arr))
+                            }
+                        }
                         "lockstate" -> { prefs().edit().putBoolean("tv_lock", j.optBoolean("on")).apply(); notifyUi() }
                         "ended" -> onEnded(j.optInt("id"))
                         "error" -> onTvError(this, j)
@@ -567,9 +584,7 @@ object Hub {
         mime = if (url.substringBefore('?').endsWith(".m3u8")) "m3u8" else null)
 
     private fun startOrQueue(item: Item, queueIt: Boolean) {
-        // a última música já acabou (tudo parado no fim): o pedido novo começa na hora, não fica esperando na fila
-        val finished = current != null && !playing && endedHandled && !caixinha
-        if (queueIt && (current != null || caixinha) && !finished) {
+        if (queueIt && (current != null || caixinha)) {
             // pedido de gente entra antes das músicas que o DJ automático escolheu
             val firstAuto = queue.indexOfFirst { it.auto }
             if (!item.auto && firstAuto >= 0) queue.add(firstAuto, item) else queue += item
@@ -711,9 +726,21 @@ object Hub {
     fun volAll(delta: Int) = tvs.forEach { if (it.enabled) it.setVol(it.vol + delta, false) }
     fun setVolAll(v: Int) = tvs.forEach { if (it.enabled) it.setVol(v, false) }
 
-    /** toca na hora (playlists, mais tocadas, canais) */
+    /** vídeo achado no navegador */
     fun playItem(item: Item) = runOnWorker {
+        if (item.kind == "media" && item.sub == null) item.sub = pendingSub
         load(item, -1)
+    }
+
+    /** troca a legenda do que está tocando (ou guarda pra próxima vez) */
+    fun setSubtitle(sub: Sub?) = runOnWorker {
+        pendingSub = sub
+        val cur = current ?: return@runOnWorker
+        if (cur.kind != "media") return@runOnWorker
+        cur.sub = sub
+        sendAll(loadMsg(cur))
+        sendAll(stateMsg())
+        notifyUi()
     }
 
     fun playTrack(index: Int) = runOnWorker { playTrackNow(index) }
@@ -865,9 +892,6 @@ object Hub {
             playing = false
             sendAll(stateMsg())
             notifyUi()
-            // DJ automático ligado e a fila acabou: escolhe uma agora (a escolhida começa sozinha)
-            val cur = current
-            if (cur != null && Party.on && Party.autoDj && active.group == Party.group) Party.autoNext(cur, force = true)
         }
     }
 
