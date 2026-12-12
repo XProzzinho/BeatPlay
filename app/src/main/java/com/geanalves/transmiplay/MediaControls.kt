@@ -15,7 +15,7 @@ import android.os.Build
 
 /**
  * Controles de fora do app: notificação com tocar/pausar/próxima, tela de bloqueio,
- * fone Bluetooth e os botões de volume do celular mexendo no volume das TVs.
+ * fone Bluetooth. Os botões de volume do celular não mexem nas TVs.
  */
 class MediaControls(private val svc: Service) {
     private val session = MediaSession(svc, "transmiplay")
@@ -70,13 +70,9 @@ class MediaControls(private val svc: Service) {
     private fun update() {
         val cur = Hub.current
         val active = cur != null || Hub.live
-        // volume: com o celular tocando junto, o botão mexe no som do celular; senão nas TVs
-        if (active && Hub.activeTvs > 0 && !PhoneSpeaker.enabled) {
-            session.setPlaybackToRemote(volume)
-            volume.currentVolume = (Hub.masterVol / 5).coerceIn(0, 20)
-        } else {
-            session.setPlaybackToLocal(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build())
-        }
+        // volume: os botões do celular mexem só no som do celular, nunca nas TVs
+        // (mandar o volume pras TVs dava uma travadinha no vídeo)
+        session.setPlaybackToLocal(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build())
         if (!active) {
             if (session.isActive) session.isActive = false
             if (lastKey != "") { lastKey = ""; notify(TransmitService.buildNotification(svc, "Pronto pra mandar pras TVs")) }
