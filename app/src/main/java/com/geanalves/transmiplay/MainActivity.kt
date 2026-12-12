@@ -1146,6 +1146,45 @@ class MainActivity : Activity() {
         }
     }
 
+    /** Wi-Fi da festa por rede: salva nome e senha pra rede em que o celular está agora (pelo IP) */
+    private fun netWifiDialog() {
+        val net = Party.netKey()
+        if (net == null) { toast("Conecte o celular no Wi-Fi primeiro"); return }
+        val cur = Party.wifiHere()
+        val now = try {
+            @Suppress("DEPRECATION")
+            (applicationContext.getSystemService(Context.WIFI_SERVICE) as android.net.wifi.WifiManager).connectionInfo?.ssid
+                ?.trim('"')?.takeIf { it.isNotBlank() && it != "<unknown ssid>" }
+        } catch (_: Exception) { null }
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(d(20), d(4), d(20), 0) }
+        box.addView(t("Rede de agora: IP $net.x", 13f, Neon.purple, true))
+        box.addView(t("Nome da rede", 13f, Neon.soft).apply { setPadding(0, d(10), 0, 0) })
+        val name = EditText(this).apply { setText(cur?.optString("ssid")?.ifBlank { null } ?: now ?: ""); isSingleLine = true; hint = "Ex.: Casa do Gean 5G" }
+        box.addView(name)
+        box.addView(t("Senha", 13f, Neon.soft).apply { setPadding(0, d(10), 0, 0) })
+        val pass = EditText(this).apply {
+            setText(cur?.optString("pass").orEmpty())
+            isSingleLine = true; hint = "Deixe vazio se a rede não tiver senha"
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+        }
+        box.addView(pass)
+        val others = Party.savedWifis().filter { it.first != net }
+        box.addView(t(buildString {
+            append("Fica salvo só pra essa rede. Quando o celular estiver em outra rede, a TV mostra o Wi-Fi dela; numa rede que não tem nada salvo, não aparece QR de Wi-Fi.")
+            if (others.isNotEmpty()) append("\n\nOutras redes salvas: " + others.joinToString { "${it.second} (IP ${it.first}.x)" })
+        }, 12f, Neon.soft).apply { setPadding(0, d(10), 0, 0) })
+        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Light_Dialog_Alert)
+            .setTitle("📶 Wi-Fi da festa")
+            .setView(box)
+            .setPositiveButton("Salvar") { _, _ ->
+                Party.saveWifi(name.text.toString().trim(), pass.text.toString())
+                toast("Wi-Fi salvo pra essa rede"); partyKey = ""; renderParty()
+            }
+            .setNeutralButton("Tirar dessa rede") { _, _ -> Party.saveWifi("", ""); partyKey = ""; renderParty() }
+            .setNegativeButton("Cancelar", null)
+            .show()
+    }
+
     /** nome e senha do Wi-Fi pro QR da TV (o Android não deixa apps lerem a senha salva) */
     private fun wifiDialog(current: String) {
         val now = try {
@@ -1256,6 +1295,8 @@ class MainActivity : Activity() {
                     .setItems(opts) { _, i -> Party.limit = opts[i].toInt(); partyKey = ""; renderParty() }
                     .show()
             }
+            setting("📶 Wi-Fi da festa", "QR na TV que conecta o convidado no Wi-Fi. Cada rede tem o seu: troca sozinho conforme a rede do celular",
+                Party.wifiHere()?.optString("ssid")?.ifBlank { null } ?: "Configurar") { netWifiDialog() }
             setting("📺 Travar as TVs", "Ninguém mexe no BeatTV pelo controle nem pelo toque. Destravar: aqui ou ⬆⬆⬇⬇⬅➡⬅➡ no controle",
                 if (Hub.tvLock) "Travadas" else "Livres") {
                 Hub.setTvLock(!Hub.tvLock); partyKey = ""; renderParty()

@@ -77,6 +77,34 @@ object Party {
         Hub.notifyUi()
     }
 
+    // ---------------------------------------------------------------- Wi-Fi da festa (um por rede)
+
+    /** rede em que o celular está agora, pelo começo do IP (ex.: "192.168.0") */
+    fun netKey(): String? = Hub.localIp()?.substringBeforeLast('.')
+
+    private fun wifiNets(): JSONObject = try { JSONObject(prefs().getString("wifi_nets", "{}") ?: "{}") } catch (_: Exception) { JSONObject() }
+
+    /** nome e senha salvos pra rede de agora (null = rede desconhecida: a TV não mostra QR de Wi-Fi) */
+    fun wifiHere(): JSONObject? = netKey()?.let { wifiNets().optJSONObject(it) }
+
+    fun savedWifis(): List<Pair<String, String>> = wifiNets().let { j -> j.keys().asSequence().map { it to j.optJSONObject(it)!!.optString("ssid") }.toList() }
+
+    fun saveWifi(ssid: String, pass: String) {
+        val k = netKey() ?: return
+        val all = wifiNets()
+        if (ssid.isBlank()) all.remove(k) else all.put(k, JSONObject().put("ssid", ssid.take(64)).put("pass", pass.take(64)))
+        prefs().edit().putString("wifi_nets", all.toString()).apply()
+        Thread { try { pushToTvs() } catch (_: Exception) {} }.start()
+    }
+
+    private fun wifiQr(w: JSONObject?): String {
+        val ssid = w?.optString("ssid").orEmpty()
+        if (ssid.isBlank()) return ""
+        val pass = w?.optString("pass").orEmpty()
+        fun esc(v: String) = v.replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,").replace(":", "\\:").replace("\"", "\\\"")
+        return if (pass.isEmpty()) "WIFI:T:nopass;S:${esc(ssid)};;" else "WIFI:T:WPA;S:${esc(ssid)};P:${esc(pass)};;"
+    }
+
     fun url(): String? = Hub.localIp()?.let { "http://$it:${Proto.HTTP_PORT}/festa" }
 
     // ---------------------------------------------------------------- ajustes da festa
@@ -398,6 +426,8 @@ object Party {
             .put("now", cur?.let { JSONObject().put("title", it.title).put("by", it.by ?: "").put("likes", it.likes)
                 .put("pos", s.position()).put("dur", it.durMs).put("playing", s.playing) })
             .put("items", items).put("count", s.queue.size).put("left", total).put("rank", rankJson())
+            // QR do Wi-Fi: o da rede em que o celular está agora (rede desconhecida = sem QR de Wi-Fi)
+            .put("wifi", wifiHere().let { wifiQr(it) }).put("wifiName", wifiHere()?.optString("ssid").orEmpty())
             // nada tocando (e sem espelhar tela/caixinha): a TV mostra o QR grande no meio
             .put("idle", !Hub.live && (cur == null || (!s.playing && s.endedHandled))))
     }
