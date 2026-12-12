@@ -119,6 +119,30 @@
   .pinBox input{flex:1;min-width:0;font-size:20px;letter-spacing:.3em;text-align:center;padding:12px;border-radius:14px;border:1px solid var(--line);background:rgba(15,14,36,.7);color:#fff}
   .pinBox button{width:auto;margin:0;padding:12px 18px;font-size:16px;border-radius:14px;background:linear-gradient(90deg,#9333EA,#3B82F6)}
   @media(prefers-reduced-motion:reduce){.wave i{animation:none}}
+  /* ===== tema grafite e prata (tudo da mesma cor) ===== */
+  :root{--ink:#F2F4F7;--soft:#A3A8B2;--line:rgba(210,214,222,.22);--card:rgba(38,41,48,.72);--cyan:#D1D5DB;--violet:#9CA3AF;--pink:#E5E7EB;--blue:#9CA3AF}
+  body{background:radial-gradient(120% 60% at 50% 0%,#2A2E35 0,transparent 60%),linear-gradient(#1C1F24,#121418)}
+  h1 .g{background:linear-gradient(180deg,#FFFFFF,#C9CDD4);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 6px rgba(0,0,0,.5))}
+  h1 span:first-child,h1 span:last-child{filter:grayscale(1) brightness(1.15)}
+  .chip{background:linear-gradient(#2A2D33,#23262B) padding-box,linear-gradient(180deg,#9AA0AA,#4B5058) border-box;box-shadow:0 4px 14px rgba(0,0,0,.45)}
+  .now{background:linear-gradient(#262930,#1F2227) padding-box,linear-gradient(180deg,#8C929C,#3F444C) border-box;box-shadow:0 10px 30px rgba(0,0,0,.45)}
+  .cover{background:linear-gradient(135deg,#4B5058,#2A2D33)}
+  .now .cover{box-shadow:0 0 0 3px #2A2D33,0 0 0 5px #6B7079}
+  .live{color:#D1D5DB;display:inline-flex;padding:4px 12px;border-radius:99px;background:#2A2D33;border:1px solid #4B5058}
+  .wave i{background:linear-gradient(#E5E7EB,#6B7079)}
+  .field,.ai-row input,.ai-mic,.pinBox input,.file,.ai-res,.res .mais{background:rgba(24,26,31,.8)}
+  .field input::placeholder{color:#8A9099}
+  #add,#aiGo,.pinBox button{background:linear-gradient(180deg,#F3F4F6,#BFC4CC);color:#15171B;box-shadow:0 6px 18px rgba(0,0,0,.45),inset 0 1px 0 #fff}
+  .ai-fab{background:linear-gradient(#2E3138,#22252A) padding-box,linear-gradient(180deg,#C9CDD4,#5B6069) border-box;box-shadow:0 8px 26px rgba(0,0,0,.55)}
+  .ai-sheet,.ai-top{background:#1E2126}
+  .ai-say{background:rgba(255,255,255,.06);border-color:var(--line)}
+  .ai-tips span,.tag{background:rgba(255,255,255,.07);color:#D1D5DB;border-color:var(--line)}
+  .ai-res .add{background:linear-gradient(180deg,#F3F4F6,#BFC4CC);color:#15171B}
+  .res .add.done{background:#3F444C;color:#fff}
+  .like.on{background:linear-gradient(180deg,#F3F4F6,#BFC4CC);color:#15171B;box-shadow:0 4px 12px rgba(0,0,0,.4)}
+  .yt .thumb,.ai-res img{background:#2A2D33}
+  progress{accent-color:#C9CDD4}
+  .ok{color:#E5E7EB}
 </style>
 </head>
 <body>
@@ -137,11 +161,11 @@
 
     <div class="card">
       <label class="field">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#A5AECB" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#A3A8B2" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>
         <input id="name" placeholder="Seu nome (aparece na fila)" maxlength="30" autocomplete="name">
       </label>
       <label class="field">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#C4B5FD" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#C9CDD4" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
         <input id="link" type="search" placeholder="Procurar música (nome ou cantor)" maxlength="120" enterkeyhint="search" autocomplete="off">
         <button class="qclear" id="qclear" type="button" aria-label="Limpar" hidden>✕</button>
       </label>
@@ -279,7 +303,7 @@
       else $('res').innerHTML = '<div class="searching">' + esc(j.erro || 'Não achei. Tenta com o nome do cantor junto.') + '</div>';
     }).catch(function () { if (my === qSeq) $('res').innerHTML = '<div class="searching">Sem conexão com o celular da festa.</div>'; });
   }
-  var AVC = ['#EF4444','#F59E0B','#10B981','#3B82F6','#8B5CF6','#EC4899','#14B8A6','#F97316'];
+  var AVC = ['#4B5058','#5B6069','#6B7079','#3F444C','#565B64','#717680','#454A52','#60656E'];
   function avCor(n) { var h = 0; for (var i = 0; i < n.length; i++) h = (h * 31 + n.charCodeAt(i)) >>> 0; return AVC[h % AVC.length]; }
   var resList = [], resShown = 0, resNext = '', resBusy = false, resSeq = 0, resObs = null, resIds = {};
   function showRes(list, next) {
