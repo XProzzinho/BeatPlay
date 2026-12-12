@@ -26,12 +26,17 @@ object Party {
 
     /** estilos da tela de festa na TV: chave, nome, descrição */
     val STYLES = listOf(
+        Triple("balada", "🪩 Balada neon", "Neon rosa e azul piscando, chão quadriculado andando e o QR brilhando"),
+        Triple("rodeio", "🤠 Sertanejo / rodeio", "Madeira, chapéu e varal de lampadinhas piscando"),
+        Triple("verao", "🌴 Praia / verão", "Pôr do sol, mar mexendo e coqueiros balançando"),
+        Triple("palco", "🎤 Palco de show", "Holofotes balançando, confete caindo e o QR no telão"),
+        Triple("disco", "🕺 Disco anos 80", "Globo espelhado, pista colorida piscando e letra retrô"),
         Triple("luzes", "Show de luzes", "Palco escuro, luzes coloridas e confete"),
         Triple("neon", "Neon roxo", "Laser roxo e ciano, bordas brilhando"),
         Triple("laser", "Laser verde", "Estilo balada eletrônica, painel de DJ"),
         Triple("claro", "Claro", "Branco e azul, igual ao app"),
     )
-    val style: String get() = prefs().getString("party_style", "luzes") ?: "luzes"
+    val style: String get() = prefs().getString("party_style", "balada") ?: "balada"
     fun setStyle(s: String) {
         prefs().edit().putString("party_style", s).apply()
         Thread { try { pushToTvs() } catch (_: Exception) {} }.start()
