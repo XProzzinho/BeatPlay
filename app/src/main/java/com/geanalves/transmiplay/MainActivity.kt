@@ -239,6 +239,11 @@ class MainActivity : Activity() {
             addView(t("Parar tudo", 13f, Color.WHITE, true).apply { setPadding(d(5), 0, 0, 0) })
         }
         top.addView(pararTudo, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginEnd = d(4) })
+        // 🔊 VOLUME das TVs
+        top.addView(Neon.icon(this, R.drawable.ic_speaker, Color.parseColor("#34D399"), 10) { volumeDialog() }.apply {
+            background = Neon.neonBg(this@MainActivity, Color.parseColor("#34D399"), 23)
+            contentDescription = "Volume das TVs"
+        }, LinearLayout.LayoutParams(d(42), d(42)).apply { marginEnd = d(2) })
         top.addView(Neon.icon(this, R.drawable.ic_settings, Neon.lilac, 10) { selectTab(3) }, LinearLayout.LayoutParams(d(46), d(46)))
         col.addView(top)
 
@@ -1150,6 +1155,48 @@ class MainActivity : Activity() {
     }
 
     private var adminAberto = false
+
+    /** 🔊 volume de todas as TVs ligadas: barra, − / +, e sem som */
+    private fun volumeDialog() {
+        val ligadas = Hub.tvs.filter { it.enabled }
+        if (ligadas.isEmpty()) { toast("Nenhuma TV conectada"); return }
+        var vol = ligadas.map { it.vol }.average().toInt()
+        var mudo = ligadas.all { it.muted }
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(d(22), d(10), d(22), d(4)) }
+        val num = t("$vol%", 34f, Color.parseColor("#34D399"), true).apply { gravity = Gravity.CENTER }
+        box.addView(num, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        box.addView(t(if (ligadas.size == 1) ligadas[0].name else "${ligadas.size} TVs juntas", 13f, Neon.soft).apply { gravity = Gravity.CENTER },
+            LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        val barra = SeekBar(this).apply {
+            max = 100; progress = vol
+            progressTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#34D399"))
+            thumbTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
+        }
+        fun aplica(v: Int, m: Boolean = mudo) {
+            vol = v.coerceIn(0, 100); mudo = m
+            Hub.tvs.forEach { if (it.enabled) it.setVol(vol, mudo) }
+            num.text = if (mudo) "🔇 sem som" else "$vol%"
+            if (barra.progress != vol) barra.progress = vol
+        }
+        barra.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(sb: SeekBar, p: Int, user: Boolean) { if (user) aplica(p, false) }
+            override fun onStartTrackingTouch(sb: SeekBar) {}
+            override fun onStopTrackingTouch(sb: SeekBar) {}
+        })
+        box.addView(barra, LinearLayout.LayoutParams(MATCH_PARENT, d(48)).apply { topMargin = d(10) })
+        val bts = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        fun bt(label: String, cor: Int, f: () -> Unit) = t(label, 18f, Color.WHITE, true).apply {
+            gravity = Gravity.CENTER; background = Neon.neonBg(this@MainActivity, cor, 16, true)
+            setPadding(0, d(12), 0, d(12)); setOnClickListener { f() }
+        }
+        bts.addView(bt("−", Color.parseColor("#60A5FA")) { aplica(vol - 10, false) }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        bts.addView(bt("🔇", Color.parseColor("#F43F5E")) { aplica(vol, !mudo) }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { marginStart = d(8); marginEnd = d(8) })
+        bts.addView(bt("+", Color.parseColor("#34D399")) { aplica(vol + 10, false) }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        box.addView(bts, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = d(12) })
+        if (mudo) num.text = "🔇 sem som"
+        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle("🔊 Volume das TVs").setView(box).setPositiveButton("Pronto", null).show()
+    }
 
     /** o dono coloca a própria senha do administrador */
     private fun senhaAdminDialog() {
