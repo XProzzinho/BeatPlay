@@ -18,6 +18,10 @@
         <intent><action android:name="android.speech.action.RECOGNIZE_SPEECH" /></intent>
     </queries>
 
+    <permission
+        android:name="com.geanalves.transmiplay.CONTROLE"
+        android:protectionLevel="signature" />
+
     <application
         android:label="BeatPlay"
         android:icon="@mipmap/ic_launcher"
@@ -56,6 +60,11 @@
             android:name=".TransmitService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
+
+        <service
+            android:name=".RemoteService"
+            android:exported="true"
+            android:permission="com.geanalves.transmiplay.CONTROLE" />
 
         <service
             android:name=".CaptureService"

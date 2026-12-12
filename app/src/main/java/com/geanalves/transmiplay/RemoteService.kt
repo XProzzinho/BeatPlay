@@ -1,0 +1,94 @@
+package com.geanalves.transmiplay
+
+import android.app.Service
+import android.content.Intent
+import android.os.Bundle
+import android.os.Handler
+import android.os.IBinder
+import android.os.Looper
+import android.os.Message
+import android.os.Messenger
+import android.os.RemoteException
+import java.util.concurrent.CopyOnWriteArrayList
+
+/**
+ * Porta pro SoundBeat (app de música): ele manda as músicas e os comandos,
+ * o BeatPlay toca nas TVs e devolve o que está tocando.
+ * Só apps assinados com a mesma chave conseguem usar (permissão "signature").
+ */
+class RemoteService : Service() {
+    private val clients = CopyOnWriteArrayList<Messenger>()
+    private val ui = Handler(Looper.getMainLooper())
+    private val watcher: () -> Unit = { sendState() }
+    private val tick = object : Runnable { override fun run() { sendState(); ui.postDelayed(this, 1000) } }
+
+    private val inbox = Messenger(object : Handler(Looper.getMainLooper()) {
+        override fun handleMessage(m: Message) {
+            when (m.what) {
+                OLA -> m.replyTo?.let { if (it !in clients) clients += it; sendState() }
+                TCHAU -> m.replyTo?.let { clients.remove(it) }
+                CMD -> comando(m.data ?: Bundle())
+            }
+        }
+    })
+
+    override fun onCreate() {
+        super.onCreate()
+        Hub.start(applicationContext)
+        Hub.watchers += watcher
+        ui.post(tick)
+    }
+
+    override fun onDestroy() {
+        Hub.watchers -= watcher
+        ui.removeCallbacks(tick)
+        super.onDestroy()
+    }
+
+    override fun onBind(intent: Intent?): IBinder = inbox.binder
+
+    private fun comando(b: Bundle) {
+        when (b.getString("acao")) {
+            "tocar" -> {
+                val ids = b.getStringArrayList("ids") ?: return
+                val tits = b.getStringArrayList("titulos") ?: arrayListOf()
+                val durs = b.getLongArray("durs") ?: LongArray(0)
+                val itens = ids.mapIndexed { i, id ->
+                    Hub.Item("youtube", id, tits.getOrNull(i) ?: "YouTube", durMs = durs.getOrNull(i) ?: 0L,
+                        thumb = "https://i.ytimg.com/vi/$id/hqdefault.jpg", by = "SoundBeat")
+                }
+                if (itens.isEmpty()) return
+                Hub.clearQueue()
+                Hub.playItem(itens[0])
+                itens.drop(1).forEach { Hub.enqueue(it) }
+            }
+            "pausa" -> if (Hub.playing) Hub.togglePlay()
+            "continua" -> if (!Hub.playing) Hub.togglePlay()
+            "prox" -> Hub.next()
+            "ant" -> Hub.prev()
+            "ir" -> Hub.seek(b.getLong("ms"))
+            "parar" -> { Hub.clearQueue(); Hub.stopAll() }
+            "vol" -> Hub.volAll(b.getInt("delta"))
+        }
+        ui.postDelayed({ sendState() }, 300)
+    }
+
+    private fun sendState() {
+        if (clients.isEmpty()) return
+        val c = Hub.current
+        val d = Bundle().apply {
+            putString("id", if (c?.kind == "youtube") c.url else "")
+            putString("titulo", c?.title ?: "")
+            putLong("pos", if (c != null) Hub.position() else 0L)
+            putLong("dur", c?.durMs ?: 0L)
+            putBoolean("tocando", Hub.playing)
+            putStringArrayList("tvs", ArrayList(Hub.groupTvs().filter { it.enabled }.map { it.name }))
+            putStringArrayList("fila", ArrayList(Hub.queue.map { if (it.kind == "youtube") it.url else "" }))
+        }
+        for (cl in clients) {
+            try { cl.send(Message.obtain(null, ESTADO).apply { data = d }) } catch (_: RemoteException) { clients.remove(cl) }
+        }
+    }
+
+    companion object { const val OLA = 1; const val TCHAU = 2; const val CMD = 3; const val ESTADO = 10 }
+}
