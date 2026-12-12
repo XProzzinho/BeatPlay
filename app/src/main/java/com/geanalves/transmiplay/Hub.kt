@@ -327,14 +327,47 @@ object Hub {
         try {
             val sock = DatagramSocket().apply { broadcast = true }
             discovery = sock
+            var volta = 0
             while (started) {
                 val msg = "TRANSMIPLAY|${deviceName()}|${Proto.CONTROL_PORT}".toByteArray()
                 for (addr in broadcastAddresses()) {
                     try { sock.send(DatagramPacket(msg, msg.size, addr, Proto.DISCOVERY_PORT)) } catch (_: Exception) {}
                 }
+                // muito roteador bloqueia o "grito pra todos": a cada 3 s chama aparelho por aparelho da rede
+                if (volta++ % 3 == 0) for (addr in vizinhos()) {
+                    try { sock.send(DatagramPacket(msg, msg.size, addr, Proto.DISCOVERY_PORT)) } catch (_: Exception) {}
+                }
                 Thread.sleep(1000)
             }
         } catch (_: Exception) {}
+    }
+
+    /** todos os endereços da mesma rede (192.168.x.1 … 254) */
+    private fun vizinhos(): List<InetAddress> {
+        val out = ArrayList<InetAddress>()
+        try {
+            for (ni in NetworkInterface.getNetworkInterfaces()) {
+                if (!ni.isUp || ni.isLoopback) continue
+                for (ia in ni.interfaceAddresses) {
+                    val a = ia.address as? java.net.Inet4Address ?: continue
+                    if (!a.isSiteLocalAddress) continue
+                    val b = a.address
+                    val pref = ia.networkPrefixLength.toInt()
+                    if (pref < 22) {                // rede grande: só os 254 da mesma faixa
+                        for (i in 1..254) { val c = b.clone(); c[3] = i.toByte(); out += InetAddress.getByAddress(c) }
+                    } else {
+                        val base = ((b[0].toInt() and 255) shl 24) or ((b[1].toInt() and 255) shl 16) or ((b[2].toInt() and 255) shl 8) or (b[3].toInt() and 255)
+                        val mask = if (pref == 0) 0 else (-1 shl (32 - pref))
+                        val net = base and mask; val n = (1 shl (32 - pref)) - 2
+                        for (i in 1..n.coerceAtMost(1022)) {
+                            val v = net + i
+                            out += InetAddress.getByAddress(byteArrayOf((v ushr 24).toByte(), (v ushr 16).toByte(), (v ushr 8).toByte(), v.toByte()))
+                        }
+                    }
+                }
+            }
+        } catch (_: Exception) {}
+        return out
     }
 
     private fun broadcastAddresses(): List<InetAddress> {
