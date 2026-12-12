@@ -37,6 +37,8 @@ class RemoteService : Service() {
     override fun onCreate() {
         super.onCreate()
         Hub.start(applicationContext)
+        // mesmo jeito de quando abre o BeatPlay: fica "ligado" (notificação) pro Android não cortar a rede das TVs
+        try { TransmitService.start(applicationContext) } catch (_: Exception) {}
         Hub.watchers += watcher
         ui.post(tick)
     }
