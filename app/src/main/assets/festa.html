@@ -143,34 +143,102 @@
   .yt .thumb,.ai-res img{background:#2A2D33}
   progress{accent-color:#C9CDD4}
   .ok{color:#E5E7EB}
+
+  /* ===== layout das fotos ===== */
+  .bgwave{position:fixed;top:38%;width:46vw;max-width:340px;height:200px;z-index:-1;pointer-events:none}
+  .bgwave.l{left:-40px}.bgwave.r{right:-40px;transform:scaleX(-1)}
+  header.top{text-align:center;margin-bottom:22px}
+  header.top h1{justify-content:center}
+  header.top .sub{justify-content:center;margin:4px 0 14px}
+  .chip{font-size:17px;padding:10px 22px;gap:10px}
+  .now{display:flex;gap:16px;align-items:center;padding:18px;border-radius:26px}
+  .now .frame{position:relative;flex:none;padding:5px;border-radius:20px;border:2px solid #5B6069;background:#2A2D33}
+  .now .frame .cover{width:100px;height:100px;border-radius:15px;margin:0}
+  .now .disc{position:absolute;right:10px;top:10px;width:30px;height:30px;filter:drop-shadow(0 2px 4px rgba(0,0,0,.5))}
+  .now .live{font-size:12px;letter-spacing:.06em;font-weight:800;padding:4px 12px}
+  .now .artist{font-size:13px;font-weight:900;letter-spacing:.02em;margin-top:8px;text-transform:uppercase;color:#F2F4F7}
+  .now .artist:empty{display:none}
+  .now .title{font-size:21px;font-weight:900;margin-top:1px;text-shadow:0 2px 6px rgba(0,0,0,.5)}
+  .now .part{color:var(--soft);font-size:14px;margin-top:2px}.now .part:empty{display:none}
+  .now .bar{position:relative;height:4px;border-radius:3px;background:rgba(255,255,255,.14);margin:12px 4px 10px 0}
+  .now .bar i{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:#E5E7EB;width:0}
+  .now .bar b{position:absolute;top:50%;width:13px;height:13px;margin:-6.5px 0 0 -6.5px;border-radius:50%;background:#F3F4F6;box-shadow:0 0 8px rgba(255,255,255,.5);left:0}
+  .now .by{display:flex;align-items:center;gap:7px;font-size:14px;white-space:nowrap}
+  .now .by{flex-wrap:wrap;row-gap:4px;font-size:13px}
+  .now .by .who{color:#E5E7EB;background:#2E3138;border:1px solid #4B5058;border-radius:8px;padding:2px 9px}
+  .now .by .who:empty{display:none}
+  .now .wave{position:absolute;right:0;top:20%;width:60%;height:60%;opacity:1;display:block}
+  .now .wave path{animation:wv 3.2s ease-in-out infinite;transform-origin:50% 50%}
+  .now .wave path:nth-child(2){animation-delay:-1s}.now .wave path:nth-child(3){animation-delay:-2s}
+  .now.paused .wave path{animation:none}
+  @keyframes wv{50%{transform:scaleY(.55)}}
+  .addc{padding:20px 16px;border-radius:26px}
+  .addhead{display:flex;align-items:center;gap:10px;margin:0 auto 18px;width:max-content;max-width:100%;padding:10px 22px 10px 14px;border-radius:99px;background:#262930;border:1.5px solid #4B5058;box-shadow:0 6px 16px rgba(0,0,0,.35)}
+  .addhead small{display:block;font-size:11px;letter-spacing:.12em;color:var(--soft)}
+  .addhead b{display:block;font-size:19px;font-weight:900;letter-spacing:.01em}
+  .field.row{border-radius:18px;padding:10px 14px 10px 10px;background:linear-gradient(#30343B,#272A30);border:1.5px solid #4B5058;box-shadow:0 4px 12px rgba(0,0,0,.3)}
+  .field.row .ic{width:48px;height:48px;flex:none;border-radius:50%;border:1.5px solid #8C929C;display:grid;place-items:center}
+  .field.row input{font-size:18px;font-weight:800;padding:10px 0}
+  .field.row input::placeholder{color:#F2F4F7;opacity:.95}
+  #name::placeholder{letter-spacing:.02em}
+  .chev{font-size:30px;color:#D1D5DB;line-height:1;padding-right:4px}
+  .res{margin:4px 0 14px}.res:empty{margin:0}
+  .toast{position:fixed;left:50%;top:14px;transform:translate(-50%,-140%);transition:transform .35s ease;z-index:50;display:flex;align-items:center;gap:10px;
+    padding:12px 18px;border-radius:16px;background:rgba(30,48,36,.95);border:1.5px solid #3F8F5A;box-shadow:0 0 18px rgba(63,143,90,.35);font-weight:600;font-size:15px;width:max-content;max-width:92vw}
+  .toast.on{transform:translate(-50%,0)}
+  .toast .ck{width:24px;height:24px;flex:none;border-radius:50%;background:#34C366;color:#0F2416;display:grid;place-items:center;font-weight:900;font-size:14px}
 </style>
 </head>
 <body>
 <main>
-  <h1><span>🎧</span><span class="g">O DJ DA FESTA É VOCÊ!</span><span>🎶</span></h1>
-  <div class="sub"><span id="sub">Ponha suas músicas e vídeos na fila das TVs</span><span class="chip" id="grp" hidden>
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 16a6 6 0 0 1 6 6M2 12a10 10 0 0 1 10 10M2 20h.01"/><path d="M4 8V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/></svg>
-    <span id="grpName">Grupo</span></span></div>
+  <svg class="bgwave l" viewBox="0 0 300 200" preserveAspectRatio="none" aria-hidden="true"><g fill="none" stroke="rgba(200,205,214,.22)" stroke-width="1.4">
+    <path d="M0 100 C40 100 50 40 80 100 S120 160 150 100 S190 20 220 100 S270 150 300 100"/><path d="M0 100 C40 100 55 60 80 100 S120 140 150 100 S190 50 220 100 S270 130 300 100"/><path d="M0 100 C40 100 60 80 80 100 S120 120 150 100 S190 75 220 100 S270 115 300 100"/></g></svg>
+  <svg class="bgwave r" viewBox="0 0 300 200" preserveAspectRatio="none" aria-hidden="true"><g fill="none" stroke="rgba(200,205,214,.22)" stroke-width="1.4">
+    <path d="M0 100 C40 100 50 40 80 100 S120 160 150 100 S190 20 220 100 S270 150 300 100"/><path d="M0 100 C40 100 55 60 80 100 S120 140 150 100 S190 50 220 100 S270 130 300 100"/><path d="M0 100 C40 100 60 80 80 100 S120 120 150 100 S190 75 220 100 S270 115 300 100"/></g></svg>
+  <div class="toast" id="toast"><span class="ck">✓</span><span id="toastTxt">Música adicionada na fila com sucesso!</span></div>
+
+  <header class="top">
+    <h1><span>🎧</span><span class="g">O DJ DA FESTA É VOCÊ!</span><span>🎶</span></h1>
+    <div class="sub" id="sub">Ponha suas músicas e vídeos na fila das TVs</div>
+    <span class="chip" id="grp" hidden>
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 16a6 6 0 0 1 6 6M2 12a10 10 0 0 1 10 10M2 20h.01"/><path d="M4 8V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/></svg>
+      <span id="grpName">Grupo</span></span>
+  </header>
 
   <div id="app">
     <div class="card now paused" id="nowCard">
-      <div class="cover" id="nowCover">🎵</div>
-      <div class="txt"><div class="live" id="nowLabel">Tocando agora</div><div class="title" id="now">—</div><div class="by" id="nowBy"></div></div>
-      <div class="wave" id="wave"></div>
+      <div class="frame"><div class="cover" id="nowCover">🎵</div>
+        <svg class="disc" viewBox="0 0 40 40"><defs><radialGradient id="dg" cx="35%" cy="30%"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#9CA3AF"/></radialGradient></defs><circle cx="20" cy="20" r="19" fill="url(#dg)"/><g fill="none" stroke="#6B7079" stroke-width=".8"><circle cx="20" cy="20" r="15"/><circle cx="20" cy="20" r="11.5"/><circle cx="20" cy="20" r="8"/></g><circle cx="20" cy="20" r="4.5" fill="#4B5058"/><circle cx="20" cy="20" r="1.6" fill="#E5E7EB"/></svg></div>
+      <div class="txt">
+        <div class="live" id="nowLabel">TOCANDO AGORA</div>
+        <div class="artist" id="nowArtist"></div>
+        <div class="title" id="now">—</div>
+        <div class="part" id="nowPart"></div>
+        <div class="bar"><i id="nowFill"></i><b id="nowKnob"></b></div>
+        <div class="by" id="nowByRow"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#A3A8B2" stroke-width="1.7" stroke-linecap="round"><circle cx="9" cy="8" r="3.4"/><path d="M3 20c0-3.6 2.7-5.8 6-5.8"/><path d="M5.2 8a3.8 3.8 0 0 1 7.6 0"/><path d="M16 13v6.2"/><circle cx="14.4" cy="19.4" r="1.6"/><path d="M16 13l4-1v5.4"/><circle cx="18.4" cy="17.6" r="1.6"/></svg>
+          <span>pedido por</span><span class="who" id="nowBy"></span></div>
+      </div>
+      <svg class="wave" id="wave" viewBox="0 0 300 120" preserveAspectRatio="none"><g fill="none" stroke="rgba(210,214,222,.35)" stroke-width="1.6">
+        <path d="M0 70 C30 70 40 30 60 70 S90 110 110 70 S140 10 160 70 S200 100 220 60 S270 80 300 70"/>
+        <path d="M0 70 C30 70 45 45 60 70 S90 95 110 70 S140 35 160 70 S200 90 220 65 S270 75 300 70"/>
+        <path d="M0 70 C30 70 50 58 60 70 S90 82 110 70 S140 55 160 70 S200 80 220 68 S270 72 300 70"/></g></svg>
     </div>
 
-    <div class="card">
-      <label class="field">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#A3A8B2" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>
-        <input id="name" placeholder="Seu nome (aparece na fila)" maxlength="30" autocomplete="name">
+    <div class="card addc">
+      <div class="addhead"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#D1D5DB" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V6l11-2v12"/><path d="M9 9.5l11-2"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg>
+        <div><small>FILA DE REPRODUÇÃO</small><b>ADICIONAR MÚSICA</b></div></div>
+      <label class="field row"><span class="ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#D1D5DB" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="8.5" r="3.6"/><path d="M5 20c0-3.9 3.1-6.2 7-6.2s7 2.3 7 6.2"/></svg></span>
+        <input id="name" placeholder="SEU NOME" maxlength="30" autocomplete="name"><span class="chev">›</span>
       </label>
-      <label class="field">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#C9CDD4" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
-        <input id="link" type="search" placeholder="Procurar música (nome ou cantor)" maxlength="120" enterkeyhint="search" autocomplete="off">
+      <label class="field row"><span class="ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#D1D5DB" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="6"/><path d="M19.5 19.5l-4.2-4.2"/></svg></span>
+        <input id="link" type="search" placeholder="Buscar no YouTube" maxlength="120" enterkeyhint="search" autocomplete="off">
         <button class="qclear" id="qclear" type="button" aria-label="Limpar" hidden>✕</button>
       </label>
-      <button id="add" hidden>Pôr na fila</button>
       <div class="res" id="res"></div>
+      <label class="field row"><span class="ic"><svg width="28" height="28" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12.5" rx="3.5" fill="#D1D5DB"/><path d="M10.3 9.4v5.7l4.8-2.85z" fill="#22252A"/></svg></span>
+        <input id="yt" type="url" placeholder="Colocar link do YouTube" maxlength="300" enterkeyhint="go" autocomplete="off">
+      </label>
+      <button id="add" hidden>Pôr na fila</button>
       <label class="file">📁 Mandar música do meu celular<input type="file" id="file" accept="audio/*,video/*"></label>
       <progress id="prog" max="100" value="0"></progress>
       <div class="msg" id="msg"></div>
@@ -198,14 +266,32 @@
   try { $('name').value = localStorage.getItem('nome') || ''; } catch (e) {}
   $('name').addEventListener('change', function () { try { localStorage.setItem('nome', $('name').value); } catch (e) {} });
 
-  function say(t, ok) { var m = $('msg'); m.textContent = t; m.className = 'msg ' + (ok ? 'ok' : 'err'); }
+  // "Nando Moreno - O Homem Dela Sou Eu (Part. Zé Neto & Cristiano)" -> artista / música / participação
+  function partes(t) {
+    var part = '', m = t.match(/[\(\[]([^\)\]]*)[\)\]]/g) || [];
+    m.forEach(function (x) { if (!part && /part|feat|ft\.|com /i.test(x)) part = x.slice(1, -1).replace(/^(feat\.?|ft\.?)/i, 'Part.'); });
+    var c = t.replace(/\s*[\(\[][^\)\]]*[\)\]]/g, '').split(' | ')[0].trim();
+    var i = c.indexOf(' - ');
+    return i > 0 ? { artista: c.slice(0, i), musica: c.slice(i + 3), part: part } : { artista: '', musica: c || t, part: part };
+  }
+  var barra = { pos: 0, dur: 0, at: 0, on: false };
+  function pintaBarra() {
+    var p = barra.pos + (barra.on ? Date.now() - barra.at : 0), f = barra.dur > 0 ? Math.min(1, p / barra.dur) : 0;
+    $('nowFill').style.width = (f * 100) + '%'; $('nowKnob').style.left = (f * 100) + '%';
+  }
+  setInterval(pintaBarra, 1000);
+  var toastT = null;
+  function toast(t) { $('toastTxt').textContent = t; $('toast').classList.add('on'); clearTimeout(toastT); toastT = setTimeout(function () { $('toast').classList.remove('on'); }, 3000); }
+  function say(t, ok) {
+    if (ok && /na fila/i.test(t)) { toast('Música adicionada na fila com sucesso!'); $('msg').textContent = ''; return; }
+    var m = $('msg'); m.textContent = t; m.className = 'msg ' + (ok ? 'ok' : 'err');
+  }
   function esc(s) { var d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
 
   function cover(url, small) {
     if (!url) return '<div class="cover">🎵</div>';
     return '<img class="cover" alt="" loading="lazy" src="' + esc(url) + '">';
   }
-  (function () { var w = $('wave'), h = ''; for (var k = 0; k < 34; k++) { var v = 14 + Math.round(Math.abs(Math.sin(k * 1.7) * 60 + Math.sin(k * .45) * 25)); h += '<i style="height:' + v + '%;animation-delay:' + (k % 7) * .12 + 's"></i>'; } w.innerHTML = h; })();
   var lastNowThumb = null;
   var vid = ''; try { vid = localStorage.getItem('vid') || ''; if (!vid) { vid = Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem('vid', vid); } } catch (e) { vid = Math.random().toString(36).slice(2); }
   var pin = ''; try { pin = localStorage.getItem('pin') || ''; } catch (e) {}
@@ -225,9 +311,14 @@
       $('donoLink').style.display = j.noOwner ? 'none' : '';
       $('grp').hidden = false;
       $('grpName').textContent = 'Grupo ' + (j.group ? j.group.charAt(0).toUpperCase() + j.group.slice(1) : '');
-      $('now').textContent = j.now ? j.now.title : 'Nada ainda: ponha a primeira!';
-      $('nowBy').textContent = j.now && j.now.by ? 'pedido por ' + j.now.by : '';
-      $('nowLabel').textContent = j.now && j.now.playing ? 'Tocando agora' : (j.now ? 'Pausado' : 'Esperando a primeira');
+      var pt = partes(j.now ? j.now.title : '');
+      $('nowArtist').textContent = j.now ? pt.artista : '';
+      $('now').textContent = j.now ? pt.musica : 'Nada ainda: ponha a primeira!';
+      $('nowPart').textContent = j.now ? pt.part : '';
+      $('nowBy').textContent = j.now && j.now.by ? j.now.by : '';
+      $('nowByRow').style.display = j.now && j.now.by ? '' : 'none';
+      $('nowLabel').textContent = j.now && j.now.playing ? 'TOCANDO AGORA' : (j.now ? 'PAUSADO' : 'ESPERANDO A PRIMEIRA');
+      barra = { pos: j.now && j.now.pos || 0, dur: j.now && j.now.dur || 0, at: Date.now(), on: !!(j.now && j.now.playing) }; pintaBarra();
       $('nowCard').className = 'card now' + (j.now && j.now.playing ? '' : ' paused');
       var th = j.now && j.now.thumb || '';
       if (th !== lastNowThumb) { lastNowThumb = th; $('nowCover').outerHTML = th ? '<img class="cover" id="nowCover" alt="" src="' + esc(th) + '">' : '<div class="cover" id="nowCover">🎵</div>'; }
@@ -248,12 +339,12 @@
 
 
   $('add').onclick = function () {
-    var u = $('link').value.trim();
+    var u = ($('yt').value.trim() || $('link').value.trim());
     if (!/^https?:\/\//.test(u)) { say('Cole um link que comece com http', false); return; }
     var body = 'u=' + encodeURIComponent(u) + '&n=' + encodeURIComponent($('name').value) + (isOwner ? '&pin=' + encodeURIComponent(pin) : '');
     fetch('/festa/link', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: body })
       .then(function (r) { return r.json(); })
-      .then(function (j) { if (j.ok) { say('Na fila: ' + j.title, true); $('link').value = ''; onType(); refresh(); } else say(j.erro || 'Não deu', false); })
+      .then(function (j) { if (j.ok) { say('Na fila: ' + j.title, true); $('yt').value = ''; if (isUrl($('link').value.trim())) $('link').value = ''; onType(); refresh(); } else say(j.erro || 'Não deu', false); })
       .catch(function () { say('Sem conexão com o celular', false); });
   };
 
@@ -288,7 +379,7 @@
   function onType() {
     var t = $('link').value.trim();
     $('qclear').hidden = !t;
-    $('add').hidden = !isUrl(t);          // colou um link: aparece o "Pôr na fila"
+    $('add').hidden = !isUrl(t) && !isUrl($('yt').value.trim());  // colou um link: aparece o "Pôr na fila"
     clearTimeout(qTimer);
     if (isUrl(t) || t.length < 3) { if (!t) { $('res').innerHTML = ''; qLast = ''; } return; }
     qTimer = setTimeout(function () { search(t); }, 650);
@@ -370,6 +461,8 @@
       return row;
   }
   $('link').addEventListener('input', onType);
+  $('yt').addEventListener('input', function () { $('add').hidden = !isUrl($('yt').value.trim()) && !isUrl($('link').value.trim()); });
+  $('yt').addEventListener('keydown', function (e) { if (e.key === 'Enter' && isUrl($('yt').value.trim())) $('add').click(); });
   $('link').addEventListener('keydown', function (e) {
     if (e.key !== 'Enter') return;
     var t = $('link').value.trim();

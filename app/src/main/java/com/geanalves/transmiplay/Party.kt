@@ -284,7 +284,8 @@ object Party {
                         .put("q", it.qid).put("likes", it.likes).put("liked", me.isNotEmpty() && me in it.voters).put("auto", it.auto))
                 }
                 json(out, JSONObject().put("on", true).put("group", group).put("host", Hub.deviceName()).put("limit", if (limitOn) limit else 0).put("noOwner", !adminOn).put("locked", Hub.tvLock)
-                    .put("now", s.current?.let { JSONObject().put("title", it.title).put("by", it.by ?: "").put("playing", s.playing).put("thumb", thumbOf(it)) })
+                    .put("now", s.current?.let { JSONObject().put("title", it.title).put("by", it.by ?: "").put("playing", s.playing).put("thumb", thumbOf(it))
+                        .put("pos", s.position()).put("dur", it.durMs) })
                     .put("queue", q))
             }
             "/festa/link" -> {
