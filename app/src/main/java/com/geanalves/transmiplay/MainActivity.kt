@@ -228,6 +228,20 @@ class MainActivity : Activity() {
         brandRow.addView(ImageView(this).apply { setImageResource(R.drawable.logo) }, LinearLayout.LayoutParams(d(30), d(30)))
         brandRow.addView(Neon.brand(this, "Beat", "Play", 22f).apply { setPadding(d(8), 0, 0, 0) })
         top.addView(brandRow, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        // ⏹ PARAR TUDO: para em todas as TVs, a caixinha e o espelhamento
+        val pararTudo = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
+            background = Neon.cardBg(this@MainActivity, Color.parseColor("#E5243B"), 20, 0, 0)
+            setPadding(d(10), d(6), d(12), d(6))
+            contentDescription = "Parar tudo"
+            setOnClickListener {
+                Hub.pararTudo(); CaptureService.stop(this@MainActivity)
+                Toast.makeText(this@MainActivity, "⏹ Parado em todas as TVs", Toast.LENGTH_SHORT).show()
+            }
+            addView(ImageView(this@MainActivity).apply { setImageResource(R.drawable.ic_stop); setColorFilter(Color.WHITE) }, LinearLayout.LayoutParams(d(18), d(18)))
+            addView(t("Parar tudo", 13f, Color.WHITE, true).apply { setPadding(d(5), 0, 0, 0) })
+        }
+        top.addView(pararTudo, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginEnd = d(4) })
         top.addView(Neon.icon(this, R.drawable.ic_settings, Neon.lilac, 10) { selectTab(3) }, LinearLayout.LayoutParams(d(46), d(46)))
         col.addView(top)
 

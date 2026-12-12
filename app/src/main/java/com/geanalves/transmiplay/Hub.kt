@@ -803,6 +803,20 @@ object Hub {
         if (position() > 3000 || currentIndex <= 0) seekNow(0) else playTrackNow(currentIndex - 1)
     }
 
+    /** PARAR TUDO: para o que estiver tocando em TODAS as TVs de todos os grupos, a caixinha e o espelhamento */
+    fun pararTudo() = runOnWorker {
+        allSessions().forEach { ses -> inSession(ses) {
+            if (current != null && playing) savePos()
+            current = null; currentIndex = -1; playing = false; sessionId = ++idSeq
+        } }
+        if (caixinha) { caixinha = false; audioSinks.forEach { it.close() } }
+        if (mirroring) { mirroring = false; videoSinks.forEach { it.close() }; lastConfig = null }
+        tvs.forEach { tv ->
+            tv.send(JSONObject().put("t", "stop")); tv.send(audioMsg(false)); tv.send(JSONObject().put("t", "mirror").put("on", false))
+        }
+        notifyUi()
+    }
+
     fun stopAll() = runOnWorker {
         savePos()
         current = null
