@@ -275,25 +275,43 @@
     $('res').innerHTML = '<div class="searching">🔎 Procurando “' + esc(t) + '”…</div>';
     iaPost('q=' + encodeURIComponent(t)).then(function (j) {
       if (my !== qSeq) return;
-      if (j.ok && j.lista && j.lista.length) showRes(j.lista);
+      if (j.ok && j.lista && j.lista.length) showRes(j.lista, j.mais);
       else $('res').innerHTML = '<div class="searching">' + esc(j.erro || 'Não achei. Tenta com o nome do cantor junto.') + '</div>';
     }).catch(function () { if (my === qSeq) $('res').innerHTML = '<div class="searching">Sem conexão com o celular da festa.</div>'; });
   }
   var AVC = ['#EF4444','#F59E0B','#10B981','#3B82F6','#8B5CF6','#EC4899','#14B8A6','#F97316'];
   function avCor(n) { var h = 0; for (var i = 0; i < n.length; i++) h = (h * 31 + n.charCodeAt(i)) >>> 0; return AVC[h % AVC.length]; }
-  var resList = [], resShown = 0;
-  function showRes(list) {
-    resList = list; resShown = 0; $('res').innerHTML = ''; maisRes();
+  var resList = [], resShown = 0, resNext = '', resBusy = false, resSeq = 0, resObs = null, resIds = {};
+  function showRes(list, next) {
+    resList = []; resIds = {}; resShown = 0; resNext = next || ''; resBusy = false; resSeq = qSeq;
+    junta(list); $('res').innerHTML = ''; maisRes();
   }
+  function junta(list) { list.forEach(function (m) { if (!resIds[m.id]) { resIds[m.id] = 1; resList.push(m); } }); }
   function maisRes() {
     var box = $('res'), old = box.querySelector('.mais'); if (old) old.remove();
     var ate = Math.min(resList.length, resShown + 10);
     for (; resShown < ate; resShown++) box.appendChild(card(resList[resShown]));
-    if (resShown < resList.length) {
+    if (resShown < resList.length || resNext) {
       var b = document.createElement('button'); b.type = 'button'; b.className = 'mais';
-      b.textContent = 'Mostrar mais ' + (resList.length - resShown) + ' músicas';
-      b.onclick = maisRes; box.appendChild(b);
+      b.textContent = resBusy ? '⏳ Carregando mais músicas…' : '⬇ Mostrar mais músicas';
+      b.onclick = puxaMais; box.appendChild(b);
+      if (window.IntersectionObserver) {
+        if (!resObs) resObs = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) puxaMais(); }); }, { rootMargin: '400px' });
+        resObs.disconnect(); resObs.observe(b);
+      }
     }
+  }
+  function puxaMais() {
+    if (resShown < resList.length) { maisRes(); return; }
+    if (!resNext || resBusy) return;
+    resBusy = true; var my = resSeq; maisRes();
+    iaPost('mais=' + encodeURIComponent(resNext)).then(function (j) {
+      if (my !== qSeq) return;
+      resBusy = false;
+      resNext = (j.ok && j.mais) || '';
+      if (j.ok && j.lista) junta(j.lista);
+      maisRes();
+    }).catch(function () { if (my !== qSeq) return; resBusy = false; maisRes(); });
   }
   function card(m) {
       var row = document.createElement('div'); row.className = 'ai-res yt';

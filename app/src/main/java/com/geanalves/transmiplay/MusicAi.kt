@@ -74,6 +74,79 @@ object MusicAi {
         return out.distinctBy { it.id }
     }
 
+    /** página da busca + "senha" pra pedir a próxima página ao YouTube */
+    class Page(val list: List<Found>, val next: String?)
+
+    private fun token(root: Any?): String? { val acc = mutableListOf<String>(); tokens(root, acc); return acc.lastOrNull() }
+    private fun tokens(node: Any?, acc: MutableList<String>) {
+        when (node) {
+            is JSONObject -> {
+                node.optJSONObject("continuationItemRenderer")?.optJSONObject("continuationEndpoint")
+                    ?.optJSONObject("continuationCommand")?.optString("token")?.takeIf { it.isNotBlank() }?.let { acc += it }
+                val keys = node.keys()
+                while (keys.hasNext()) tokens(node.opt(keys.next()), acc)
+            }
+            is JSONArray -> for (i in 0 until node.length()) tokens(node.opt(i), acc)
+        }
+    }
+
+    private fun rootOf(html: String): JSONObject? {
+        val at = html.indexOf("ytInitialData"); if (at < 0) return null
+        val b = html.indexOf('{', at); val end = html.indexOf(";</script>", b)
+        if (b < 0 || end < 0) return null
+        return try { JSONObject(html.substring(b, end)) } catch (_: Exception) { null }
+    }
+
+    fun searchPage(query: String): Page {
+        val c = URL("https://www.youtube.com/results?hl=pt-BR&gl=BR&search_query=" + URLEncoder.encode(query, "UTF-8"))
+            .openConnection() as HttpURLConnection
+        c.connectTimeout = 7000; c.readTimeout = 9000
+        c.setRequestProperty("User-Agent", UA)
+        c.setRequestProperty("Accept-Language", "pt-BR,pt;q=0.9")
+        c.setRequestProperty("Cookie", "CONSENT=YES+1; SOCS=CAI")
+        val html = c.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }
+        val root = rootOf(html) ?: return Page(parse(html), null)
+        val out = mutableListOf<Found>(); walk(root, out)
+        return Page(out.distinctBy { it.id }, token(root))
+    }
+
+    /** pede ao YouTube mais resultados da mesma busca (rolando a lista) */
+    fun morePage(next: String): Page {
+        val c = URL("https://www.youtube.com/youtubei/v1/search?prettyPrint=false").openConnection() as HttpURLConnection
+        c.connectTimeout = 7000; c.readTimeout = 9000
+        c.requestMethod = "POST"; c.doOutput = true
+        c.setRequestProperty("User-Agent", UA)
+        c.setRequestProperty("Content-Type", "application/json")
+        c.setRequestProperty("Accept-Language", "pt-BR,pt;q=0.9")
+        c.setRequestProperty("Cookie", "CONSENT=YES+1; SOCS=CAI")
+        c.setRequestProperty("X-YouTube-Client-Name", "1")
+        c.setRequestProperty("X-YouTube-Client-Version", "2.20241210.01.00")
+        val body = JSONObject()
+            .put("context", JSONObject().put("client", JSONObject().put("clientName", "WEB").put("clientVersion", "2.20241210.01.00").put("hl", "pt").put("gl", "BR")))
+            .put("continuation", next)
+        c.outputStream.use { it.write(body.toString().toByteArray()) }
+        val root = JSONObject(c.inputStream.use { it.readBytes().toString(Charsets.UTF_8) })
+        val out = mutableListOf<Found>(); walk(root, out)
+        return Page(out.distinctBy { it.id }, token(root))
+    }
+
+    private const val UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+
+    /** busca da festa: primeira página (q) ou a próxima (next) */
+    fun festa(raw: String?, next: String?): Page {
+        val p = if (!next.isNullOrBlank()) {
+            // página só com vídeos longos/ao vivo vem vazia: pula pra próxima (até 3 vezes)
+            var pg = morePage(next); var n = 0
+            while (pg.list.isEmpty() && pg.next != null && n++ < 3) pg = morePage(pg.next!!)
+            pg
+        } else {
+            val q = clean(raw ?: ""); if (q.isBlank()) return Page(emptyList(), null)
+            searchPage(q).let { if (it.list.isEmpty()) searchPage("$q música") else it }
+        }
+        synchronized(seen) { p.list.forEach { seen[it.id] = it }; while (seen.size > 300) seen.remove(seen.keys.first()) }
+        return p
+    }
+
     private fun unescapeJs(s: String): String {
         val sb = StringBuilder(s.length)
         var i = 0
