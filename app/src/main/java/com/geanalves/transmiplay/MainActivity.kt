@@ -744,6 +744,10 @@ class MainActivity : Activity() {
 
         c.addView(section("Mais"))
         val more = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = Neon.cardBg(this@MainActivity) }
+        more.addView(linkRow(R.drawable.ic_star, "👑 Administrador da festa", null, card = false) {
+            adminAberto = true; partyKey = ""; selectTab(0); if (source != 4) selectSource(4); renderParty()
+        })
+        more.addView(divider())
         more.addView(linkRow(R.drawable.ic_wifi, "Sincronizar pelo microfone", null, card = false) { showMicSync() })
         more.addView(divider())
         more.addView(linkRow(R.drawable.ic_speaker, "Caixas de som Bluetooth das TVs", null, card = false) { pickSpeakerTv() })
@@ -1235,43 +1239,7 @@ class MainActivity : Activity() {
             setting("🎧 DJ automático", "Quando a fila acaba, escolhe a próxima sozinho", if (Party.autoDj) "Ligado" else "Desligado") {
                 Party.autoDj = !Party.autoDj; partyKey = ""; renderParty()
             }
-            // ===== 👑 ADMINISTRADOR: tudo que é privado fica aqui dentro
-            val adm = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-                background = Neon.neonBg(this@MainActivity, Color.parseColor("#FBBF24"), 14, adminAberto)
-                setPadding(d(14), d(12), d(14), d(12))
-                setOnClickListener { adminAberto = !adminAberto; partyKey = ""; renderParty() }
-            }
-            val ac = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-            ac.addView(t("👑 Administrador", 15f, Neon.white, true))
-            ac.addView(t("Senha, limite de músicas, Wi-Fi e travar as TVs", 12f, Neon.soft))
-            adm.addView(ac, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-            adm.addView(t(if (adminAberto) "▲" else "▼", 15f, Color.parseColor("#FBBF24"), true))
-            partyBox.addView(adm, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = d(10) })
-            if (adminAberto) {
-                setting("🔐 Senha do administrador", if (Party.adminOn) "Ligada: na página da festa, \"Administrador\" + senha pula, pausa, tira músicas e não tem limite"
-                    else "Desligada: ninguém vira administrador pela página", if (Party.adminOn) "Ligada" else "Desligada") {
-                    Party.adminOn = !Party.adminOn; partyKey = ""; renderParty()
-                }
-                if (Party.adminOn) setting("🔢 Minha senha", "Toque pra colocar a sua própria senha (4 a 8 números)", Party.pin) { senhaAdminDialog() }
-                setting("🙋 Limite de músicas por pessoa", if (Party.limitOn) "Ligado: cada pessoa só pode ter ${Party.limit} na fila ao mesmo tempo"
-                    else "Desligado: cada um põe quantas quiser", if (Party.limitOn) "Ligado" else "Desligado") {
-                    Party.limitOn = !Party.limitOn; partyKey = ""; renderParty()
-                }
-                if (Party.limitOn) setting("🎵 Quantas por pessoa", "Quantas músicas cada um pode ter na fila", "${Party.limit}") {
-                    val opts = arrayOf("1", "2", "3", "4", "5", "10", "15", "20")
-                    AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                        .setTitle("Músicas por pessoa na fila")
-                        .setItems(opts) { _, i -> Party.limit = opts[i].toInt(); partyKey = ""; renderParty() }
-                        .show()
-                }
-                setting("📶 Wi-Fi da festa", "QR na TV que conecta o convidado no Wi-Fi. Cada rede tem o seu: troca sozinho conforme a rede do celular",
-                    Party.wifiHere()?.optString("ssid")?.ifBlank { null } ?: "Configurar") { netWifiDialog() }
-                setting("📺 Travar as TVs", "Ninguém mexe no BeatTV pelo controle nem pelo toque. Destravar: aqui ou ⬆⬆⬇⬇⬅➡⬅➡ no controle",
-                    if (Hub.tvLock) "Travadas" else "Livres") {
-                    Hub.setTvLock(!Hub.tvLock); partyKey = ""; renderParty()
-                }
-            }
+            adminBloco()
             partyBox.addView(Neon.bigButton(this, "Encerrar a festa", R.drawable.ic_close) { Party.setOn(false) }.apply {
                 background = Neon.cardBg(this@MainActivity, Neon.red, 26, 0, 0)
             }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = d(12) })
@@ -1279,8 +1247,63 @@ class MainActivity : Activity() {
             if (url == null) partyBox.addView(t("Conecte no Wi-Fi primeiro.", 13f, Neon.red), LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = d(8) })
             partyBox.addView(Neon.bigButton(this, "Começar a festa", R.drawable.ic_star) { Party.setOn(true) },
                 LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = d(12) })
+            // o administrador já dá pra configurar antes de começar a festa
+            adminBloco()
         }
     }
+
+    private fun partySetting(title: String, sub: String, value: String, onTap: () -> Unit) {
+        val r = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            background = Neon.cardBg(this@MainActivity, Neon.card, 14, Neon.stroke, 1)
+            setPadding(d(14), d(10), d(14), d(10)); setOnClickListener { onTap() }
+        }
+        val c = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        c.addView(t(title, 14f, Neon.white, true)); c.addView(t(sub, 12f, Neon.soft))
+        r.addView(c, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        r.addView(t(value, 15f, Neon.purple, true).apply { setPadding(d(10), 0, 0, 0) })
+        partyBox.addView(r, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = d(8) })
+    }
+
+    /** 👑 ADMINISTRADOR: senha própria, limite de músicas, Wi-Fi e travar as TVs */
+    private fun adminBloco() {
+        // ===== 👑 ADMINISTRADOR: tudo que é privado fica aqui dentro
+        val adm = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            background = Neon.neonBg(this@MainActivity, Color.parseColor("#FBBF24"), 14, adminAberto)
+            setPadding(d(14), d(12), d(14), d(12))
+            setOnClickListener { adminAberto = !adminAberto; partyKey = ""; renderParty() }
+        }
+        val ac = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        ac.addView(t("👑 Administrador", 15f, Neon.white, true))
+        ac.addView(t("Senha, limite de músicas, Wi-Fi e travar as TVs", 12f, Neon.soft))
+        adm.addView(ac, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        adm.addView(t(if (adminAberto) "▲" else "▼", 15f, Color.parseColor("#FBBF24"), true))
+        partyBox.addView(adm, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = d(10) })
+        if (adminAberto) {
+            partySetting("🔐 Senha do administrador", if (Party.adminOn) "Ligada: na página da festa, \"Administrador\" + senha pula, pausa, tira músicas e não tem limite"
+                else "Desligada: ninguém vira administrador pela página", if (Party.adminOn) "Ligada" else "Desligada") {
+                Party.adminOn = !Party.adminOn; partyKey = ""; renderParty()
+            }
+            if (Party.adminOn) partySetting("🔢 Minha senha", "Toque pra colocar a sua própria senha (4 a 8 números)", Party.pin) { senhaAdminDialog() }
+            partySetting("🙋 Limite de músicas por pessoa", if (Party.limitOn) "Ligado: cada pessoa só pode ter ${Party.limit} na fila ao mesmo tempo"
+                else "Desligado: cada um põe quantas quiser", if (Party.limitOn) "Ligado" else "Desligado") {
+                Party.limitOn = !Party.limitOn; partyKey = ""; renderParty()
+            }
+            if (Party.limitOn) partySetting("🎵 Quantas por pessoa", "Quantas músicas cada um pode ter na fila", "${Party.limit}") {
+                val opts = arrayOf("1", "2", "3", "4", "5", "10", "15", "20")
+                AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                    .setTitle("Músicas por pessoa na fila")
+                    .setItems(opts) { _, i -> Party.limit = opts[i].toInt(); partyKey = ""; renderParty() }
+                    .show()
+            }
+            partySetting("📶 Wi-Fi da festa", "QR na TV que conecta o convidado no Wi-Fi. Cada rede tem o seu: troca sozinho conforme a rede do celular",
+                Party.wifiHere()?.optString("ssid")?.ifBlank { null } ?: "Configurar") { netWifiDialog() }
+            partySetting("📺 Travar as TVs", "Ninguém mexe no BeatTV pelo controle nem pelo toque. Destravar: aqui ou ⬆⬆⬇⬇⬅➡⬅➡ no controle",
+                if (Hub.tvLock) "Travadas" else "Livres") {
+                Hub.setTvLock(!Hub.tvLock); partyKey = ""; renderParty()
+            }
+        }    }
 
     // ================================================================== fila, recentes e canais
 
