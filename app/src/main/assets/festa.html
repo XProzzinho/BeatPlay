@@ -333,7 +333,7 @@
           (isOwner ? '<div class="own"><button type="button" data-own="top" data-q="' + it.q + '">⬆ Próxima</button><button type="button" data-own="remove" data-q="' + it.q + '">✕ Tirar</button></div>' : '') +
           '</div>' + (it.auto ? '' : '<button type="button" class="like' + (it.liked ? ' on' : '') + '" data-like="' + it.q + '">👍 ' + (it.likes || '') + '</button>') + '</li>';
       });
-      $('queue').innerHTML = html || '<li class="empty">A fila está vazia. Ponha a primeira!</li>';
+      $('queue').innerHTML = html;
     }).catch(function () {});
   }
 
