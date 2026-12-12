@@ -77,6 +77,11 @@ class ScreensTest {
         val pages = MainActivity::class.java.getDeclaredField("pages").apply { isAccessible = true }.get(a) as List<*>
         val home = pages[0] as android.widget.ScrollView
         home.scrollTo(0, 600); idle(200); shot(root, "6_festa")
+        // painel do administrador aberto
+        MainActivity::class.java.getDeclaredField("adminAberto").apply { isAccessible = true }.setBoolean(a, true)
+        MainActivity::class.java.getDeclaredField("partyKey").apply { isAccessible = true }.set(a, "")
+        MainActivity::class.java.getDeclaredMethod("renderParty").apply { isAccessible = true }.invoke(a); idle(300)
+        home.scrollTo(0, 1500); idle(200); shot(root, "6b_admin")
         home.scrollTo(0, 100000); idle(200); shot(root, "7_grupos")
         home.scrollTo(0, 0)
         sel.invoke(a, 4); idle(200)
