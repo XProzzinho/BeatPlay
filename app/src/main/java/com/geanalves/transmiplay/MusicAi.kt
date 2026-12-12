@@ -12,7 +12,7 @@ import java.net.URLEncoder
  * Funciona sem chave de API.
  */
 object MusicAi {
-    data class Found(val id: String, val title: String, val channel: String, val durMs: Long)
+    data class Found(val id: String, val title: String, val channel: String, val durMs: Long, val views: String = "", val ago: String = "")
 
     private val FILLER = listOf(
         "dj da festa", "dj ia", "dj", "ia", "ei", "oi", "olá", "ola", "por favor", "por gentileza", "pra mim", "para mim", "pra nós", "pra gente",
@@ -109,7 +109,10 @@ object MusicAi {
         val ms = len.split(':').fold(0L) { acc, p -> acc * 60 + (p.toLongOrNull() ?: 0) } * 1000
         if (ms <= 0 || ms > 15 * 60_000) return null // pula vídeo de horas (coletâneas)
         val ch = v.optJSONObject("ownerText")?.optJSONArray("runs")?.optJSONObject(0)?.optString("text") ?: ""
-        return Found(id, title, ch, ms)
+        val views = v.optJSONObject("shortViewCountText")?.let { it.optString("simpleText").ifBlank { it.optJSONArray("runs")?.let { r -> (0 until r.length()).joinToString("") { i -> r.optJSONObject(i).optString("text") } } ?: "" } }
+            ?: v.optJSONObject("viewCountText")?.optString("simpleText") ?: ""
+        val ago = v.optJSONObject("publishedTimeText")?.optString("simpleText") ?: ""
+        return Found(id, title, ch, ms, views, ago)
     }
 
     /** entende o pedido e acha a melhor música (null se não achou) */

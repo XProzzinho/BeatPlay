@@ -80,6 +80,17 @@
   .res .add.done{background:#16A34A;font-size:18px}
   .res .add.busy{opacity:.5}
   .res .err{display:block;color:#FCA5A5;font-size:12px;margin-top:3px}
+  .res{gap:18px}
+  .ai-res.yt{display:block;padding:0;background:none;border:0;border-radius:0}
+  .yt .thumb{position:relative;display:block;width:100%;aspect-ratio:16/9;border-radius:14px;overflow:hidden;background:#1e1b4b}
+  .yt .thumb img{width:100%;height:100%;object-fit:cover;border-radius:0;display:block}
+  .yt .thumb .dur{position:absolute;right:8px;bottom:8px;background:rgba(0,0,0,.82);color:#fff;font-size:12px;font-weight:700;padding:2px 6px;border-radius:6px}
+  .yt .meta{display:flex;gap:10px;align-items:flex-start;margin-top:10px}
+  .yt .av{width:36px;height:36px;border-radius:50%;flex:none;display:grid;place-items:center;color:#fff;font-weight:800;font-size:15px}
+  .yt .meta b{font-size:15px;line-height:1.3}
+  .yt .meta small{font-size:12.5px;margin-top:4px;line-height:1.35}
+  .yt .add{margin:0 0 0 auto}
+  .res .mais{width:100%;margin-top:4px;padding:12px;border-radius:14px;border:1px solid var(--line);background:rgba(15,14,36,.7);color:var(--ink);font:inherit;font-weight:700;cursor:pointer}
   .searching{color:var(--soft);font-size:14px;padding:8px 2px}
   [hidden]{display:none!important}
   .qclear{width:auto;flex:none;margin:0;background:none;border:0;color:#A5AECB;font-size:20px;padding:6px;cursor:pointer;box-shadow:none}
@@ -268,14 +279,35 @@
       else $('res').innerHTML = '<div class="searching">' + esc(j.erro || 'Não achei. Tenta com o nome do cantor junto.') + '</div>';
     }).catch(function () { if (my === qSeq) $('res').innerHTML = '<div class="searching">Sem conexão com o celular da festa.</div>'; });
   }
+  var AVC = ['#EF4444','#F59E0B','#10B981','#3B82F6','#8B5CF6','#EC4899','#14B8A6','#F97316'];
+  function avCor(n) { var h = 0; for (var i = 0; i < n.length; i++) h = (h * 31 + n.charCodeAt(i)) >>> 0; return AVC[h % AVC.length]; }
+  var resList = [], resShown = 0;
   function showRes(list) {
-    var box = $('res'); box.innerHTML = '';
-    list.forEach(function (m) {
-      var row = document.createElement('div'); row.className = 'ai-res';
+    resList = list; resShown = 0; $('res').innerHTML = ''; maisRes();
+  }
+  function maisRes() {
+    var box = $('res'), old = box.querySelector('.mais'); if (old) old.remove();
+    var ate = Math.min(resList.length, resShown + 10);
+    for (; resShown < ate; resShown++) box.appendChild(card(resList[resShown]));
+    if (resShown < resList.length) {
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'mais';
+      b.textContent = 'Mostrar mais ' + (resList.length - resShown) + ' músicas';
+      b.onclick = maisRes; box.appendChild(b);
+    }
+  }
+  function card(m) {
+      var row = document.createElement('div'); row.className = 'ai-res yt';
+      var th = document.createElement('div'); th.className = 'thumb';
       var img = document.createElement('img'); img.src = m.capa; img.alt = ''; img.loading = 'lazy';
-      var txt = document.createElement('div'); txt.style.minWidth = '0';
+      var du = document.createElement('span'); du.className = 'dur'; du.textContent = m.dur;
+      th.appendChild(img); th.appendChild(du);
+      var meta = document.createElement('div'); meta.className = 'meta';
+      var av = document.createElement('div'); av.className = 'av';
+      var cn = (m.canal || '?').trim(); av.textContent = cn.charAt(0).toUpperCase(); av.style.background = avCor(cn);
+      var txt = document.createElement('div'); txt.style.minWidth = '0'; txt.style.flex = '1';
       var t = document.createElement('b'); t.textContent = m.title;
-      var c = document.createElement('small'); c.textContent = (m.canal ? m.canal + ' · ' : '') + m.dur;
+      var c = document.createElement('small');
+      c.textContent = [m.canal, m.views, m.quando].filter(function (x) { return x; }).join(' · ');
       var er = document.createElement('span'); er.className = 'err';
       txt.appendChild(t); txt.appendChild(c); txt.appendChild(er);
       var add = document.createElement('button'); add.type = 'button'; add.className = 'add';
@@ -290,9 +322,10 @@
           else er.textContent = j.erro || 'Não deu pra colocar essa.';
         }).catch(function () { add.classList.remove('busy'); er.textContent = 'Sem conexão com o celular da festa.'; });
       };
-      row.appendChild(img); row.appendChild(txt); row.appendChild(add);
-      box.appendChild(row);
-    });
+      th.onclick = function () { add.click(); };
+      meta.appendChild(av); meta.appendChild(txt); meta.appendChild(add);
+      row.appendChild(th); row.appendChild(meta);
+      return row;
   }
   $('link').addEventListener('input', onType);
   $('link').addEventListener('keydown', function (e) {
