@@ -366,6 +366,8 @@ object Party {
                 val item = Hub.sessionFor(group).queue.firstOrNull { it.qid == qid }
                 if (item == null) { json(out, JSONObject().put("erro", "Essa já saiu da fila"), "404 Not Found"); return }
                 val liked = if (v in item.voters) { item.voters.remove(v); false } else { item.voters.add(v); true }
+                val quem = param(body, "n")?.trim()?.take(30)?.ifBlank { null }
+                if (liked) { likeSeq++; lastLike = Triple(quem ?: "Alguém", item, System.currentTimeMillis()) }
                 synchronized(bestLiked) { val k = DjIa.speakable(item.title); bestLiked[k] = maxOf(bestLiked[k] ?: 0, item.likes) }
                 Hub.likeReorder(group)
                 Thread { Thread.sleep(300); try { pushToTvs() } catch (_: Exception) {} }.start()
@@ -395,6 +397,9 @@ object Party {
     /** último pedido (as TVs mostram a lista na hora, com ele destacado) */
     @Volatile private var lastItem: Hub.Item? = null
     @Volatile private var seq = 0
+    // última curtida (a TV mostra a faixa "FULANO CURTIU")
+    @Volatile private var likeSeq = 0
+    @Volatile private var lastLike: Triple<String, Hub.Item, Long>? = null
 
     private fun justAdded(item: Hub.Item) {
         added++; seq++; lastItem = item
@@ -436,7 +441,11 @@ object Party {
             JSONObject().put("seq", seq).put("title", it.title).put("by", it.by ?: "")
                 .put("idx", newIdx).put("in", newIn).put("now", playingNew)
         }
-        Hub.sendToGroup(g, JSONObject().put("t", "party").put("on", true).put("url", url() ?: "").put("new", news).put("style", style)
+        val like = lastLike?.takeIf { System.currentTimeMillis() - it.third < 20_000 }?.let { (quem, it, _) ->
+            JSONObject().put("seq", likeSeq).put("by", quem).put("title", it.title)
+                .put("idx", if (cur === it) -1 else s.queue.indexOf(it)).put("now", cur === it).put("likes", it.likes)
+        }
+        Hub.sendToGroup(g, JSONObject().put("t", "party").put("on", true).put("url", url() ?: "").put("new", news).put("style", style).put("like", like)
             .put("now", cur?.let { JSONObject().put("title", it.title).put("by", it.by ?: "").put("likes", it.likes)
                 .put("pos", s.position()).put("dur", it.durMs).put("playing", s.playing) })
             .put("items", items).put("count", s.queue.size).put("left", total).put("rank", rankJson())

@@ -359,7 +359,7 @@
     var b = e.target.closest('button'); if (!b) return;
     if (b.dataset.like) {
       b.classList.toggle('on');
-      post('/festa/curtir', 'q=' + b.dataset.like + '&v=' + encodeURIComponent(vid)).then(refresh).catch(function () {});
+      post('/festa/curtir', 'q=' + b.dataset.like + '&v=' + encodeURIComponent(vid) + '&n=' + encodeURIComponent($('name').value)).then(refresh).catch(function () {});
     } else if (b.dataset.own) {
       post('/festa/dono', 'pin=' + encodeURIComponent(pin) + '&a=' + b.dataset.own + '&q=' + b.dataset.q).then(function () { setTimeout(refresh, 400); });
     }
