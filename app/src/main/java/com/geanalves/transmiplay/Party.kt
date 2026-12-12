@@ -105,7 +105,22 @@ object Party {
     var limit: Int
         get() = prefs().getInt("party_limit", 3)
         set(v) { prefs().edit().putInt("party_limit", v.coerceIn(1, 20)).apply(); Hub.notifyUi() }
-    /** senha do dono da festa (pular, tirar, subir música pela página) */
+    /** limite de músicas por pessoa ligado? (desligado = cada um põe quantas quiser) */
+    var limitOn: Boolean
+        get() = prefs().getBoolean("party_limit_on", true)
+        set(v) { prefs().edit().putBoolean("party_limit_on", v).apply(); Hub.notifyUi() }
+    /** ADMINISTRADOR: senha ligada? (desligada = ninguém vira administrador pela página da festa) */
+    var adminOn: Boolean
+        get() = prefs().getBoolean("party_admin_on", true)
+        set(v) { prefs().edit().putBoolean("party_admin_on", v).apply(); Hub.notifyUi() }
+    /** a senha certa? (só vale com o administrador ligado) */
+    fun senhaOk(p: String?) = adminOn && p != null && p.isNotEmpty() && p == pin
+    /** o dono escolhe a própria senha (4 a 8 números) */
+    fun setPin(p: String): Boolean {
+        val n = p.trim(); if (!n.matches(Regex("\\d{4,8}"))) return false
+        prefs().edit().putString("party_pin", n).apply(); Hub.notifyUi(); return true
+    }
+    /** senha do administrador da festa (pular, tirar, subir música pela página) */
     val pin: String get() = prefs().getString("party_pin", null) ?: (1000 + java.util.Random().nextInt(9000)).toString().also {
         prefs().edit().putString("party_pin", it).apply()
     }
@@ -136,7 +151,7 @@ object Party {
         val last = synchronized(played) { played[k] }
         if (last != null && System.currentTimeMillis() - last < REPEAT_MS) return "Essa tocou agora há pouco. Escolhe outra!"
         val mine = s.queue.count { q -> synchronized(who) { who[q] } == id }
-        if (mine >= limit) return "Você já tem $mine música${if (mine == 1) "" else "s"} na fila. Espera uma tocar pra pedir outra!"
+        if (limitOn && mine >= limit) return "Você já tem $mine música${if (mine == 1) "" else "s"} na fila. Espera uma tocar pra pedir outra!"
         return null
     }
 
@@ -268,7 +283,7 @@ object Party {
                     q.put(JSONObject().put("title", it.title).put("by", it.by ?: "").put("thumb", thumbOf(it))
                         .put("q", it.qid).put("likes", it.likes).put("liked", me.isNotEmpty() && me in it.voters).put("auto", it.auto))
                 }
-                json(out, JSONObject().put("on", true).put("group", group).put("host", Hub.deviceName()).put("limit", limit).put("locked", Hub.tvLock)
+                json(out, JSONObject().put("on", true).put("group", group).put("host", Hub.deviceName()).put("limit", if (limitOn) limit else 0).put("noOwner", !adminOn).put("locked", Hub.tvLock)
                     .put("now", s.current?.let { JSONObject().put("title", it.title).put("by", it.by ?: "").put("playing", s.playing).put("thumb", thumbOf(it)) })
                     .put("queue", q))
             }
@@ -282,7 +297,7 @@ object Party {
                 val item = if (yt != null) Hub.Item("youtube", yt, Hub.youtubeTitle(yt) ?: "YouTube", by = by, thumb = MusicAi.cover(yt))
                 else Hub.Item("media", url, Uri.parse(url).lastPathSegment?.take(60) ?: url, by = by,
                     mime = if (url.substringBefore('?').endsWith(".m3u8")) "m3u8" else null)
-                addRequest(item, by, ip, param(body, "pin") == pin)?.let { e -> json(out, JSONObject().put("erro", e), "409 Conflict"); return }
+                addRequest(item, by, ip, senhaOk(param(body, "pin")))?.let { e -> json(out, JSONObject().put("erro", e), "409 Conflict"); return }
                 json(out, JSONObject().put("ok", true).put("title", item.title))
             }
             "/festa/ia" -> {
@@ -296,7 +311,7 @@ object Party {
                     val f = MusicAi.byId(id)
                     if (f == null) { json(out, JSONObject().put("erro", "Essa sumiu da lista. Pesquisa de novo."), "404 Not Found"); return }
                     val item = MusicAi.toItem(f, by)
-                    addRequest(item, by, ip, param(body, "pin") == pin)?.let { e -> json(out, JSONObject().put("erro", e), "409 Conflict"); return }
+                    addRequest(item, by, ip, senhaOk(param(body, "pin")))?.let { e -> json(out, JSONObject().put("erro", e), "409 Conflict"); return }
                     json(out, JSONObject().put("ok", true).put("title", f.title).put("canal", f.channel))
                     return
                 }
@@ -319,9 +334,9 @@ object Party {
                     json(out, JSONObject().put("erro", "Só músicas e vídeos (mp3, m4a, mp4...)"), "415 Unsupported Media Type"); return
                 }
                 val by = param(query, "por")?.trim()?.take(30)?.ifBlank { null }
-                val admin = param(query, "pin") == pin
+                val admin = senhaOk(param(query, "pin"))
                 val mine = Hub.sessionFor(group).queue.count { q -> synchronized(who) { who[q] } == idOf(by, ip) }
-                if (!admin && mine >= limit) {
+                if (!admin && limitOn && mine >= limit) {
                     json(out, JSONObject().put("erro", "Você já tem $mine músicas na fila. Espera uma tocar pra mandar outra!"), "409 Conflict"); return
                 }
                 val f = File(dir(), "f${System.currentTimeMillis()}.$ext")
@@ -356,7 +371,7 @@ object Party {
             "/festa/dono" -> {
                 if (method != "POST") { json(out, JSONObject().put("erro", "use POST"), "405 Method Not Allowed"); return }
                 val body = readBody(inp, bodyLen.coerceAtMost(1024))
-                if (param(body, "pin") != pin) { Thread.sleep(800); json(out, JSONObject().put("erro", "Senha errada"), "403 Forbidden"); return }
+                if (!senhaOk(param(body, "pin"))) { Thread.sleep(800); json(out, JSONObject().put("erro", "Senha errada"), "403 Forbidden"); return }
                 val a = param(body, "a") ?: "check"
                 when (a) {
                     "check" -> {}

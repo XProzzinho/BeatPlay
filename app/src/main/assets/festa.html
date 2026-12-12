@@ -151,7 +151,7 @@
     <h2>A seguir (Próximas músicas)</h2>
     <ul class="q" id="queue"></ul>
 
-    <button class="donoLink" id="donoLink" type="button">🔒 Dono da festa</button>
+    <button class="donoLink" id="donoLink" type="button">👑 Administrador</button>
     <div class="pinBox" id="pinBox"><input id="pin" inputmode="numeric" maxlength="6" placeholder="Senha" autocomplete="off"><button type="button" id="pinGo">Entrar</button></div>
     <div class="msg" id="pinMsg"></div>
   </div>
@@ -321,7 +321,7 @@
   function setOwner(v) {
     isOwner = v;
     $('owner').classList.toggle('on', v);
-    $('donoLink').textContent = v ? '🔓 Sair do modo dono' : '🔒 Dono da festa';
+    $('donoLink').textContent = v ? '🔓 Sair do administrador' : '👑 Administrador';
     $('pinBox').classList.remove('on');
     refresh();
   }
@@ -331,7 +331,7 @@
   };
   function tryPin(p, quiet) {
     post('/festa/dono', 'pin=' + encodeURIComponent(p) + '&a=check').then(function (j) {
-      if (j.ok) { pin = p; try { localStorage.setItem('pin', p); } catch (e) {} setOwner(true); $('pinMsg').className = 'msg ok'; $('pinMsg').textContent = quiet ? '' : 'Modo dono ligado: agora você pode pular, pausar e tirar músicas.'; }
+      if (j.ok) { pin = p; try { localStorage.setItem('pin', p); } catch (e) {} setOwner(true); $('pinMsg').className = 'msg ok'; $('pinMsg').textContent = quiet ? '' : 'Modo administrador ligado: agora você pode pular, pausar e tirar músicas.'; }
       else if (!quiet) { $('pinMsg').className = 'msg err'; $('pinMsg').textContent = 'Senha errada. Ela aparece no celular de quem está transmitindo.'; }
     }).catch(function () {});
   }

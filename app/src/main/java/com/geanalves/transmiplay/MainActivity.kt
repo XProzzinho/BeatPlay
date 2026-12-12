@@ -1145,10 +1145,33 @@ class MainActivity : Activity() {
             .show()
     }
 
+    private var adminAberto = false
+
+    /** o dono coloca a própria senha do administrador */
+    private fun senhaAdminDialog() {
+        val campo = EditText(this).apply {
+            setText(Party.pin); setSelection(text.length)
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
+            filters = arrayOf(android.text.InputFilter.LengthFilter(8))
+            setTextColor(Neon.white); setHintTextColor(Neon.soft); hint = "4 a 8 números"
+            transformationMethod = null
+        }
+        val box = FrameLayout(this).apply { setPadding(d(20), d(8), d(20), 0); addView(campo) }
+        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle("🔢 Senha do administrador")
+            .setMessage("Coloque a senha que você quer usar na página da festa (botão \"Administrador\").")
+            .setView(box)
+            .setPositiveButton("Salvar") { _, _ ->
+                if (Party.setPin(campo.text.toString())) { toast("Senha salva"); partyKey = ""; renderParty() }
+                else toast("A senha precisa ter de 4 a 8 números")
+            }
+            .setNegativeButton("Cancelar", null).show()
+    }
+
     private fun renderParty() {
         if (!::partyBox.isInitialized) return
         val url = Party.url()
-        val key = "${Party.on}|$url|${Party.added}|${Party.group}|${Party.style}|${Party.autoDj}|${Party.limit}|${Party.pin}|${Hub.tvLock}"
+        val key = "${Party.on}|$url|${Party.added}|${Party.group}|${Party.style}|${Party.autoDj}|${Party.limit}|${Party.pin}|${Party.limitOn}|${Party.adminOn}|$adminAberto|${Hub.tvLock}"
         if (key == partyKey) return
         partyKey = key
         partyBox.removeAllViews()
@@ -1212,24 +1235,42 @@ class MainActivity : Activity() {
             setting("🎧 DJ automático", "Quando a fila acaba, escolhe a próxima sozinho", if (Party.autoDj) "Ligado" else "Desligado") {
                 Party.autoDj = !Party.autoDj; partyKey = ""; renderParty()
             }
-            setting("🙋 Músicas por pessoa", "Quantas cada um pode ter na fila ao mesmo tempo", "${Party.limit}") {
-                val opts = arrayOf("1", "2", "3", "5", "10")
-                AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                    .setTitle("Músicas por pessoa na fila")
-                    .setItems(opts) { _, i -> Party.limit = opts[i].toInt(); partyKey = ""; renderParty() }
-                    .show()
+            // ===== 👑 ADMINISTRADOR: tudo que é privado fica aqui dentro
+            val adm = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                background = Neon.neonBg(this@MainActivity, Color.parseColor("#FBBF24"), 14, adminAberto)
+                setPadding(d(14), d(12), d(14), d(12))
+                setOnClickListener { adminAberto = !adminAberto; partyKey = ""; renderParty() }
             }
-            setting("📶 Wi-Fi da festa", "QR na TV que conecta o convidado no Wi-Fi. Cada rede tem o seu: troca sozinho conforme a rede do celular",
-                Party.wifiHere()?.optString("ssid")?.ifBlank { null } ?: "Configurar") { netWifiDialog() }
-            setting("📺 Travar as TVs", "Ninguém mexe no BeatTV pelo controle nem pelo toque. Destravar: aqui ou ⬆⬆⬇⬇⬅➡⬅➡ no controle",
-                if (Hub.tvLock) "Travadas" else "Livres") {
-                Hub.setTvLock(!Hub.tvLock); partyKey = ""; renderParty()
-            }
-            setting("🔒 Senha do dono", "Na página da festa, toque em \"Dono da festa\" e use essa senha pra pular, pausar e tirar músicas", Party.pin) {
-                AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                    .setMessage("Trocar a senha do dono? Quem estava usando a senha antiga vai precisar da nova.")
-                    .setPositiveButton("Trocar") { _, _ -> Party.newPin(); partyKey = ""; renderParty() }
-                    .setNegativeButton("Cancelar", null).show()
+            val ac = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            ac.addView(t("👑 Administrador", 15f, Neon.white, true))
+            ac.addView(t("Senha, limite de músicas, Wi-Fi e travar as TVs", 12f, Neon.soft))
+            adm.addView(ac, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+            adm.addView(t(if (adminAberto) "▲" else "▼", 15f, Color.parseColor("#FBBF24"), true))
+            partyBox.addView(adm, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = d(10) })
+            if (adminAberto) {
+                setting("🔐 Senha do administrador", if (Party.adminOn) "Ligada: na página da festa, \"Administrador\" + senha pula, pausa, tira músicas e não tem limite"
+                    else "Desligada: ninguém vira administrador pela página", if (Party.adminOn) "Ligada" else "Desligada") {
+                    Party.adminOn = !Party.adminOn; partyKey = ""; renderParty()
+                }
+                if (Party.adminOn) setting("🔢 Minha senha", "Toque pra colocar a sua própria senha (4 a 8 números)", Party.pin) { senhaAdminDialog() }
+                setting("🙋 Limite de músicas por pessoa", if (Party.limitOn) "Ligado: cada pessoa só pode ter ${Party.limit} na fila ao mesmo tempo"
+                    else "Desligado: cada um põe quantas quiser", if (Party.limitOn) "Ligado" else "Desligado") {
+                    Party.limitOn = !Party.limitOn; partyKey = ""; renderParty()
+                }
+                if (Party.limitOn) setting("🎵 Quantas por pessoa", "Quantas músicas cada um pode ter na fila", "${Party.limit}") {
+                    val opts = arrayOf("1", "2", "3", "4", "5", "10", "15", "20")
+                    AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                        .setTitle("Músicas por pessoa na fila")
+                        .setItems(opts) { _, i -> Party.limit = opts[i].toInt(); partyKey = ""; renderParty() }
+                        .show()
+                }
+                setting("📶 Wi-Fi da festa", "QR na TV que conecta o convidado no Wi-Fi. Cada rede tem o seu: troca sozinho conforme a rede do celular",
+                    Party.wifiHere()?.optString("ssid")?.ifBlank { null } ?: "Configurar") { netWifiDialog() }
+                setting("📺 Travar as TVs", "Ninguém mexe no BeatTV pelo controle nem pelo toque. Destravar: aqui ou ⬆⬆⬇⬇⬅➡⬅➡ no controle",
+                    if (Hub.tvLock) "Travadas" else "Livres") {
+                    Hub.setTvLock(!Hub.tvLock); partyKey = ""; renderParty()
+                }
             }
             partyBox.addView(Neon.bigButton(this, "Encerrar a festa", R.drawable.ic_close) { Party.setOn(false) }.apply {
                 background = Neon.cardBg(this@MainActivity, Neon.red, 26, 0, 0)
