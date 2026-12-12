@@ -187,6 +187,14 @@
     padding:12px 18px;border-radius:16px;background:rgba(30,48,36,.95);border:1.5px solid #3F8F5A;box-shadow:0 0 18px rgba(63,143,90,.35);font-weight:600;font-size:15px;width:max-content;max-width:92vw}
   .toast.on{transform:translate(-50%,0)}
   .toast .ck{width:24px;height:24px;flex:none;border-radius:50%;background:#34C366;color:#0F2416;display:grid;place-items:center;font-weight:900;font-size:14px}
+  .sug{margin:-2px 0 14px}.sug:empty{display:none}
+  .sug h4{margin:10px 2px 8px;font-size:12px;letter-spacing:.1em;color:var(--soft);font-weight:800;display:flex;align-items:center;gap:6px}
+  .sug .chips{display:flex;gap:8px;flex-wrap:wrap}
+  .sug .chips span{display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:700;color:#E5E7EB;background:#2A2D33;border:1px solid #4B5058;border-radius:99px;padding:8px 13px;cursor:pointer}
+  .sug .chips span:active{background:#3F444C}
+  .sug .chips span.h:before{content:"";width:14px;height:14px;background:no-repeat center/contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23A3A8B2' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E")}
+  .sug .chips span.t:before{content:"🔥";font-size:13px;filter:grayscale(1) brightness(1.3)}
+  .sug .limpa{margin-left:auto;font-size:11px;font-weight:700;letter-spacing:0;color:var(--soft);text-decoration:underline;cursor:pointer}
 </style>
 </head>
 <body>
@@ -234,6 +242,7 @@
         <input id="link" type="search" placeholder="Buscar no YouTube" maxlength="120" enterkeyhint="search" autocomplete="off">
         <button class="qclear" id="qclear" type="button" aria-label="Limpar" hidden>✕</button>
       </label>
+      <div class="sug" id="sug"></div>
       <div class="res" id="res"></div>
       <label class="field row"><span class="ic"><svg width="28" height="28" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12.5" rx="3.5" fill="#D1D5DB"/><path d="M10.3 9.4v5.7l4.8-2.85z" fill="#22252A"/></svg></span>
         <input id="yt" type="url" placeholder="Colocar link do YouTube" maxlength="300" enterkeyhint="go" autocomplete="off">
@@ -378,6 +387,7 @@
   function isUrl(t) { return /^https?:\/\//i.test(t); }
   function onType() {
     var t = $('link').value.trim();
+    mostraSug();
     $('qclear').hidden = !t;
     $('add').hidden = !isUrl(t) && !isUrl($('yt').value.trim());  // colou um link: aparece o "Pôr na fila"
     clearTimeout(qTimer);
@@ -451,7 +461,7 @@
         add.classList.add('busy'); er.textContent = '';
         iaPost('id=' + encodeURIComponent(m.id)).then(function (j) {
           add.classList.remove('busy');
-          if (j.ok) { added[m.id] = 1; add.textContent = '✓'; add.classList.add('done'); say('🎵 Na fila: ' + nice(j.title), true); refresh(); }
+          if (j.ok) { buscou(qLast); added[m.id] = 1; add.textContent = '✓'; add.classList.add('done'); say('🎵 Na fila: ' + nice(j.title), true); refresh(); }
           else er.textContent = j.erro || 'Não deu pra colocar essa.';
         }).catch(function () { add.classList.remove('busy'); er.textContent = 'Sem conexão com o celular da festa.'; });
       };
@@ -460,6 +470,40 @@
       row.appendChild(th); row.appendChild(meta);
       return row;
   }
+  // ---------------- sugestões: suas últimas buscas + as mais procuradas da festa
+  var topBuscas = [];
+  function historico() { try { return JSON.parse(localStorage.getItem('buscas') || '[]'); } catch (e) { return []; } }
+  function guardaBusca(t) {
+    if (t.length < 3 || isUrl(t)) return;
+    var h = historico().filter(function (x) { return x.toLowerCase() !== t.toLowerCase(); });
+    h.unshift(t); try { localStorage.setItem('buscas', JSON.stringify(h.slice(0, 8))); } catch (e) {}
+  }
+  function chips(lista, cls) {
+    return '<div class="chips">' + lista.map(function (x) { return '<span class="' + cls + '" data-s="' + esc(x).replace(/"/g, '&quot;') + '">' + esc(x) + '</span>'; }).join('') + '</div>';
+  }
+  var contadas = {};
+  function buscou(t) {
+    if (!t || isUrl(t)) return;
+    guardaBusca(t);
+    if (contadas[t.toLowerCase()]) return; contadas[t.toLowerCase()] = 1;
+    post('/festa/sugestoes', 'q=' + encodeURIComponent(t)).then(function (j) { topBuscas = j.top || topBuscas; }).catch(function () {});
+  }
+  function mostraSug() {
+    if ($('link').value.trim()) { $('sug').innerHTML = ''; return; }
+    var h = historico(), html = '';
+    if (h.length) html += '<h4>SUAS BUSCAS<span class="limpa" id="limpaH">limpar</span></h4>' + chips(h, 'h');
+    if (topBuscas.length) html += '<h4>MAIS PROCURADAS</h4>' + chips(topBuscas, 't');
+    $('sug').innerHTML = html;
+  }
+  function pegaSug() {
+    fetch('/festa/sugestoes').then(function (r) { return r.json(); }).then(function (j) { topBuscas = j.top || []; mostraSug(); }).catch(function () {});
+  }
+  $('sug').addEventListener('click', function (e) {
+    if (e.target.id === 'limpaH') { try { localStorage.removeItem('buscas'); } catch (x) {} mostraSug(); return; }
+    var s = e.target.dataset && e.target.dataset.s; if (!s) return;
+    $('link').value = s; onType(); clearTimeout(qTimer); qLast = ''; search(s);
+  });
+  pegaSug(); setInterval(pegaSug, 60000);
   $('link').addEventListener('input', onType);
   $('yt').addEventListener('input', function () { $('add').hidden = !isUrl($('yt').value.trim()) && !isUrl($('link').value.trim()); });
   $('yt').addEventListener('keydown', function (e) { if (e.key === 'Enter' && isUrl($('yt').value.trim())) $('add').click(); });

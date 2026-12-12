@@ -16,6 +16,28 @@ object Party {
     private const val MAX_UPLOAD = 150L * 1024 * 1024
     private fun prefs() = Hub.app.getSharedPreferences("transmiplay", Context.MODE_PRIVATE)
 
+    // ---- mais procuradas: conta o que os convidados pesquisam (fica salvo no celular)
+    private val buscas: LinkedHashMap<String, Int> by lazy {
+        val m = LinkedHashMap<String, Int>()
+        try { val o = JSONObject(prefs().getString("festa_buscas", "{}") ?: "{}"); o.keys().forEach { m[it] = o.optInt(it) } } catch (_: Exception) {}
+        m
+    }
+    private val SUGESTOES_PADRAO = listOf("Piseiro", "Sertanejo", "Funk", "Pagode", "Forró", "Henrique e Juliano", "Ana Castela", "Zé Neto e Cristiano", "Gusttavo Lima", "Matheus e Kauan")
+    private fun contaBusca(q: String) {
+        val t = q.trim().replace(Regex("\\s+"), " ")
+        if (t.length < 3 || t.startsWith("http")) return
+        synchronized(buscas) {
+            val k = buscas.keys.firstOrNull { it.equals(t, true) } ?: t.replaceFirstChar { it.uppercase() }
+            buscas[k] = (buscas[k] ?: 0) + 1
+            if (buscas.size > 200) buscas.entries.sortedBy { it.value }.take(50).forEach { buscas.remove(it.key) }
+            prefs().edit().putString("festa_buscas", JSONObject(buscas as Map<*, *>).toString()).apply()
+        }
+    }
+    private fun maisProcuradas(): List<String> {
+        val top = synchronized(buscas) { buscas.entries.sortedByDescending { it.value }.map { it.key }.take(10) }
+        return (top + SUGESTOES_PADRAO.filter { p -> top.none { it.equals(p, true) } }).take(10)
+    }
+
     // festa ligada por padrão: o QR já aparece na tela inicial do BeatTV
     // ("party_on2": quem tinha encerrado a festa numa versão antiga volta com ela ligada)
     val on: Boolean get() = prefs().getBoolean("party_on2", true)
@@ -287,6 +309,10 @@ object Party {
                     .put("now", s.current?.let { JSONObject().put("title", it.title).put("by", it.by ?: "").put("playing", s.playing).put("thumb", thumbOf(it))
                         .put("pos", s.position()).put("dur", it.durMs) })
                     .put("queue", q))
+            }
+            "/festa/sugestoes" -> {
+                if (method == "POST") param(readBody(inp, bodyLen.coerceAtMost(1024)), "q")?.take(60)?.let { contaBusca(it) }
+                json(out, JSONObject().put("ok", true).put("top", JSONArray(maisProcuradas())))
             }
             "/festa/link" -> {
                 if (method != "POST") { json(out, JSONObject().put("erro", "use POST"), "405 Method Not Allowed"); return }
