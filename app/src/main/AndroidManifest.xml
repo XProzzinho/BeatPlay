@@ -19,7 +19,7 @@
     </queries>
 
     <application
-        android:label="Transmiplay"
+        android:label="BeatPlay"
         android:icon="@mipmap/ic_launcher"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:allowBackup="true">
@@ -27,7 +27,7 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:label="Transmiplay"
+            android:label="BeatPlay"
             android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>

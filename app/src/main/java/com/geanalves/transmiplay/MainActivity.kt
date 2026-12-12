@@ -226,7 +226,7 @@ class MainActivity : Activity() {
         top.addView(menu, LinearLayout.LayoutParams(d(46), d(46)))
         val brandRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
         brandRow.addView(ImageView(this).apply { setImageResource(R.drawable.logo) }, LinearLayout.LayoutParams(d(30), d(30)))
-        brandRow.addView(Neon.brand(this, "Transmi", "play", 22f).apply { setPadding(d(8), 0, 0, 0) })
+        brandRow.addView(Neon.brand(this, "Beat", "Play", 22f).apply { setPadding(d(8), 0, 0, 0) })
         top.addView(brandRow, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
         top.addView(Neon.icon(this, R.drawable.ic_settings, Neon.lilac, 10) { selectTab(3) }, LinearLayout.LayoutParams(d(46), d(46)))
         col.addView(top)
@@ -730,8 +730,8 @@ class MainActivity : Activity() {
         more.addView(divider())
         more.addView(linkRow(R.drawable.ic_tv, "Ajustar atraso das TVs", null, card = false) { adjustDialog() })
         more.addView(divider())
-        more.addView(linkRow(R.drawable.ic_info, "Sobre o Transmiplay", null, card = false) {
-            info("Sobre o Transmiplay",
+        more.addView(linkRow(R.drawable.ic_info, "Sobre o BeatPlay", null, card = false) {
+            info("Sobre o BeatPlay",
                 "Versão ${versionName()}\n\nManda vídeos, músicas, sites e o som do celular para várias TVs ao mesmo tempo, " +
                     "tudo sincronizado. Nas TVs, use o app BeatTV.\n\nFeito por Geanderson Alves.")
         })
@@ -1802,7 +1802,7 @@ class MainActivity : Activity() {
             isClickable = true
         }
         s.addView(ImageView(this).apply { setImageResource(R.drawable.logo) }, LinearLayout.LayoutParams(d(170), d(170)))
-        s.addView(Neon.brand(this, "Transmi", "play", 42f).apply { gravity = Gravity.CENTER; setPadding(0, d(22), 0, d(6)) }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        s.addView(Neon.brand(this, "Beat", "Play", 42f).apply { gravity = Gravity.CENTER; setPadding(0, d(22), 0, d(6)) }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         s.addView(t("Transmita para várias TVs\nao mesmo tempo", 18f, Neon.soft).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         val tag = android.text.SpannableStringBuilder("Conecte • ").apply {
             val a = length; append("Transmita • Aproveite")
@@ -1844,7 +1844,7 @@ class MainActivity : Activity() {
     private fun onUpdateClick() {
         if (Updater.needsPermission(this)) {
             info("Falta uma permissão",
-                "Pra atualizar sozinho, o Android precisa que você libere \"Instalar apps desconhecidos\" pro Transmiplay. " +
+                "Pra atualizar sozinho, o Android precisa que você libere \"Instalar apps desconhecidos\" pro BeatPlay. " +
                     "Na próxima tela, ligue a chave e volte.")
             Updater.openPermissionScreen(this)
             return
