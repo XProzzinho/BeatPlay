@@ -13,32 +13,32 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 
-/** Cores do tema "Gelo azul": branco gelado, azul e o verde-água do logo. */
+/** Tema "Neon clean": fundo azul-noite, cartões escuros com borda fina e cores neon nos botões. */
 object Neon {
     // fundo: branco gelado em degradê
-    val bgTop = Color.parseColor("#F7FAFE")
-    val bgMid = Color.parseColor("#F1F6FD")
-    val bgBottom = Color.parseColor("#E6EFFB")
+    val bgTop = Color.parseColor("#0B1230")
+    val bgMid = Color.parseColor("#070B1E")
+    val bgBottom = Color.parseColor("#050816")
     // cartões brancos com borda bem clarinha
-    val card = Color.WHITE
-    val cardHi = Color.parseColor("#EFF6FF")
-    val stroke = Color.parseColor("#DCE6F5")
+    val card = Color.parseColor("#0F1631")
+    val cardHi = Color.parseColor("#15204A")
+    val stroke = Color.parseColor("#222C55")
     // os nomes antigos continuam, agora com as cores novas
-    val purple = Color.parseColor("#2563EB")     // azul principal
-    val purple2 = Color.parseColor("#3B82F6")    // azul claro
-    val lilac = Color.parseColor("#2563EB")      // textos de destaque
-    val blue = Color.parseColor("#06B6D4")       // verde-água
-    val green = Color.parseColor("#16A34A")
-    val greenDark = Color.parseColor("#ECFDF3")
-    val red = Color.parseColor("#DC2626")
-    val soft = Color.parseColor("#64748B")       // texto secundário
-    val white = Color.parseColor("#0F172A")      // texto principal (escuro)
+    val purple = Color.parseColor("#3B82F6")     // azul neon principal
+    val purple2 = Color.parseColor("#8B5CF6")    // roxo neon
+    val lilac = Color.parseColor("#7DB3FF")      // textos de destaque
+    val blue = Color.parseColor("#22D3EE")       // verde-água
+    val green = Color.parseColor("#22C55E")
+    val greenDark = Color.parseColor("#0C2418")
+    val red = Color.parseColor("#F43F5E")
+    val soft = Color.parseColor("#93A0C4")       // texto secundário
+    val white = Color.parseColor("#EEF2FF")      // texto principal (claro)
     val onAccent = Color.WHITE                   // texto em cima do azul
-    val track = Color.parseColor("#DBEAFE")
+    val track = Color.parseColor("#1B2550")
 
     fun dp(ctx: Context, v: Int) = (v * ctx.resources.displayMetrics.density).toInt()
 
-    fun background() = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(bgTop, bgMid, bgBottom))
+    fun background() = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(bgTop, bgMid, bgBottom))
 
     fun cardBg(ctx: Context, color: Int = card, radius: Int = 16, strokeColor: Int = stroke, strokeW: Int = 1) =
         GradientDrawable().apply {
@@ -46,6 +46,15 @@ object Neon {
             cornerRadius = dp(ctx, radius).toFloat()
             if (strokeW > 0) setStroke(dp(ctx, strokeW), strokeColor)
         }
+
+    /** cartão neon clean: fundo escuro com um toque da cor e borda fina colorida */
+    fun neonBg(ctx: Context, cor: Int, radius: Int = 20, on: Boolean = false) = GradientDrawable(
+        GradientDrawable.Orientation.TL_BR,
+        intArrayOf(Color.argb(if (on) 70 else 38, Color.red(cor), Color.green(cor), Color.blue(cor)), Color.argb(if (on) 30 else 10, Color.red(cor), Color.green(cor), Color.blue(cor))),
+    ).apply {
+        cornerRadius = dp(ctx, radius).toFloat()
+        setStroke(dp(ctx, if (on) 2 else 1), Color.argb(if (on) 255 else 170, Color.red(cor), Color.green(cor), Color.blue(cor)))
+    }
 
     fun buttonBg(ctx: Context, radius: Int = 26) = GradientDrawable(
         GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(purple, purple2),
@@ -99,7 +108,7 @@ object Neon {
         init { setOnClickListener { on = !on; onChange(on) }; isFocusable = true }
         override fun onDraw(c: Canvas) {
             val h = height.toFloat(); val w = width.toFloat()
-            p.color = if (on) purple else Color.parseColor("#CBD5E1")
+            p.color = if (on) purple else Color.parseColor("#334155")
             c.drawRoundRect(RectF(0f, 0f, w, h), h / 2, h / 2, p)
             p.color = Color.WHITE
             val r = h / 2 - h * 0.12f

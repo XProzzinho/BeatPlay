@@ -21,7 +21,7 @@
     <application
         android:label="BeatPlay"
         android:icon="@mipmap/ic_launcher"
-        android:theme="@android:style/Theme.Material.Light.NoActionBar"
+        android:theme="@android:style/Theme.Material.NoActionBar"
         android:allowBackup="true">
 
         <activity

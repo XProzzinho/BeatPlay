@@ -84,7 +84,7 @@ class OrbitView(ctx: Context) : View(ctx) {
 
         // órbita pontilhada
         p.style = Paint.Style.STROKE; p.strokeWidth = 1 * dp
-        p.color = Color.parseColor("#BFDBFE")
+        p.color = Color.parseColor("#2A3A75")
         p.pathEffect = DashPathEffect(floatArrayOf(3 * dp, 7 * dp), 0f)
         c.drawCircle(cx, cy, orbitR, p)
         p.pathEffect = null
@@ -112,7 +112,7 @@ class OrbitView(ctx: Context) : View(ctx) {
 
         // centro
         p.style = Paint.Style.FILL
-        p.color = Color.parseColor("#F8FAFC")
+        p.color = Neon.card
         c.drawCircle(cx, cy, centerR, p)
         p.style = Paint.Style.STROKE; p.strokeWidth = 1 * dp; p.color = Neon.stroke
         c.drawCircle(cx, cy, centerR, p)
@@ -160,19 +160,19 @@ class OrbitView(ctx: Context) : View(ctx) {
                 c.drawRoundRect(RectF(r.left - g, r.top - g, r.right + g, r.bottom + g), 18 * dp, 18 * dp, p)
             }
             p.style = Paint.Style.FILL
-            p.color = if (tv.on) Color.WHITE else Color.parseColor("#F1F5F9")
+            p.color = if (tv.on) Neon.cardHi else Color.parseColor("#0B1024")
             c.drawRoundRect(r, 14 * dp, 14 * dp, p)
             p.style = Paint.Style.STROKE; p.strokeWidth = 1.5f * dp
             p.color = if (tv.on) Neon.purple else Neon.stroke
             c.drawRoundRect(r, 14 * dp, 14 * dp, p)
-            tvIcon.setTint(if (tv.on) Neon.purple else Color.parseColor("#94A3B8"))
+            tvIcon.setTint(if (tv.on) Neon.lilac else Color.parseColor("#64748B"))
             val isz = (22 * dp).toInt()
             tvIcon.setBounds((x - isz / 2).toInt(), (r.top + 8 * dp).toInt(), (x + isz / 2).toInt(), (r.top + 8 * dp).toInt() + isz)
             tvIcon.draw(c)
-            txt.textSize = 11 * sp; txt.color = if (tv.on) Neon.white else Color.parseColor("#94A3B8")
+            txt.textSize = 11 * sp; txt.color = if (tv.on) Neon.white else Color.parseColor("#64748B")
             c.drawText(ellipsize(tv.name, bw - 10 * dp), x, r.bottom - 10 * dp, txt)
             p.style = Paint.Style.FILL
-            p.color = if (tv.on) Color.parseColor("#06B6D4") else Color.parseColor("#CBD5E1")
+            p.color = if (tv.on) Color.parseColor("#22D3EE") else Color.parseColor("#334155")
             c.drawCircle(r.right - 9 * dp, r.top + 9 * dp, 4 * dp, p)
         }
         if (n == 0) {

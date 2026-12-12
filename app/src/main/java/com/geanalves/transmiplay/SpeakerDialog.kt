@@ -27,7 +27,7 @@ class SpeakerDialog(private val act: Activity, private val tv: Hub.TvConn) {
         tv.btMsg = ""
         tv.bt("state")
         render()
-        dialog = AlertDialog.Builder(act, android.R.style.Theme_DeviceDefault_Light_Dialog_Alert)
+        dialog = AlertDialog.Builder(act, android.R.style.Theme_DeviceDefault_Dialog_Alert)
             .setTitle("Caixa de som · ${tv.name}")
             .setView(ScrollView(act).apply {
                 addView(LinearLayout(act).apply {
@@ -81,7 +81,7 @@ class SpeakerDialog(private val act: Activity, private val tv: Hub.TvConn) {
             setText(tv.name); setSelection(text.length); isSingleLine = true
             setTextColor(Neon.white)
         }
-        AlertDialog.Builder(act, android.R.style.Theme_DeviceDefault_Light_Dialog_Alert)
+        AlertDialog.Builder(act, android.R.style.Theme_DeviceDefault_Dialog_Alert)
             .setTitle("Nome da TV")
             .setMessage("Ex.: TV da sala, TV do quarto")
             .setView(android.widget.FrameLayout(act).apply { setPadding(d(20), 0, d(20), 0); addView(input) })
@@ -99,8 +99,8 @@ class SpeakerDialog(private val act: Activity, private val tv: Hub.TvConn) {
 
         // aviso que veio da TV
         if (tv.btMsg.isNotBlank()) {
-            body.addView(t(tv.btMsg, 14f, Color.parseColor("#1E40AF")).apply {
-                background = Neon.cardBg(act, Color.parseColor("#EFF6FF"), 12, Color.parseColor("#BFDBFE"), 1)
+            body.addView(t(tv.btMsg, 14f, Color.parseColor("#93C5FD")).apply {
+                background = Neon.cardBg(act, Color.parseColor("#111B3D"), 12, Color.parseColor("#1E3A8A"), 1)
                 setPadding(d(12), d(10), d(12), d(10))
             }, lp(bottom = 12))
         }
@@ -127,7 +127,7 @@ class SpeakerDialog(private val act: Activity, private val tv: Hub.TvConn) {
         // onde está tocando agora
         val now = LinearLayout(act).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            background = Neon.cardBg(act, Color.WHITE, 16, Neon.stroke, 1)
+            background = Neon.cardBg(act, Neon.card, 16, Neon.stroke, 1)
             setPadding(d(12), d(12), d(12), d(12))
         }
         now.addView(Neon.icon(act, R.drawable.ic_speaker, Color.WHITE, 8).apply {
@@ -193,15 +193,15 @@ class SpeakerDialog(private val act: Activity, private val tv: Hub.TvConn) {
     private fun deviceRow(name: String, state: String, onTap: () -> Unit): View {
         val r = LinearLayout(act).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            background = Neon.cardBg(act, if (state == "conectada") Color.parseColor("#ECFEFF") else Color.WHITE, 14,
-                if (state == "conectada") Color.parseColor("#A5F3FC") else Neon.stroke, 1)
+            background = Neon.cardBg(act, if (state == "conectada") Color.parseColor("#0C2733") else Neon.card, 14,
+                if (state == "conectada") Color.parseColor("#155E75") else Neon.stroke, 1)
             setPadding(d(12), d(8), d(8), d(8))
         }
         r.addView(Neon.icon(act, R.drawable.ic_speaker, Neon.purple, 4), LinearLayout.LayoutParams(d(28), d(28)))
         r.addView(t(name, 15f).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setPadding(d(10), 0, d(8), 0) },
             LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
         when (state) {
-            "conectada" -> r.addView(t("✓ Conectada", 13f, Color.parseColor("#0E7490"), true).apply { setPadding(d(8), d(8), d(8), d(8)) })
+            "conectada" -> r.addView(t("✓ Conectada", 13f, Color.parseColor("#67E8F9"), true).apply { setPadding(d(8), d(8), d(8), d(8)) })
             "esperando" -> r.addView(t("Conectando…", 13f, Neon.soft, true).apply { setPadding(d(8), d(8), d(8), d(8)) })
             "parear" -> r.addView(button("Parear e conectar", primary = true, onClick = onTap))
             else -> r.addView(button("Conectar", primary = true, onClick = onTap))
@@ -212,7 +212,7 @@ class SpeakerDialog(private val act: Activity, private val tv: Hub.TvConn) {
     private fun button(label: String, primary: Boolean = false, onClick: () -> Unit): TextView =
         t(label, 13f, if (primary) Color.WHITE else Neon.white, true).apply {
             gravity = Gravity.CENTER
-            background = if (primary) Neon.buttonBg(act, 18) else Neon.cardBg(act, Color.WHITE, 18, Neon.stroke, 1)
+            background = if (primary) Neon.buttonBg(act, 18) else Neon.cardBg(act, Neon.card, 18, Neon.stroke, 1)
             setPadding(d(14), d(9), d(14), d(9))
             setOnClickListener { onClick() }
         }
