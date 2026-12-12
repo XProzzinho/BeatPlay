@@ -24,6 +24,8 @@ class RemoteService : Service() {
 
     private val inbox = Messenger(object : Handler(Looper.getMainLooper()) {
         override fun handleMessage(m: Message) {
+            // só aceita apps assinados com a mesma chave (o SoundBeat), não importa a ordem que foram instalados
+            if (!confiavel(m.sendingUid)) return
             when (m.what) {
                 OLA -> m.replyTo?.let { if (it !in clients) clients += it; sendState() }
                 TCHAU -> m.replyTo?.let { clients.remove(it) }
@@ -46,6 +48,14 @@ class RemoteService : Service() {
     }
 
     override fun onBind(intent: Intent?): IBinder = inbox.binder
+
+    private val confiaveis = HashSet<Int>()
+    private fun confiavel(uid: Int): Boolean {
+        if (uid < 0 || uid in confiaveis) return uid >= 0
+        val ok = try { packageManager.checkSignatures(uid, android.os.Process.myUid()) == android.content.pm.PackageManager.SIGNATURE_MATCH } catch (_: Exception) { false }
+        if (ok) confiaveis += uid
+        return ok
+    }
 
     private fun comando(b: Bundle) {
         when (b.getString("acao")) {
