@@ -639,6 +639,8 @@ object Hub {
 
     /** põe na fila (se nada estiver tocando, já começa) */
     fun enqueue(item: Item) = runOnWorker { startOrQueue(item, true) }
+    /** põe pra tocar logo depois da atual */
+    fun enqueueFront(item: Item) = runOnWorker { if (current == null) startOrQueue(item, true) else { queue.add(0, item); notifyUi() } }
     fun removeQueued(i: Int) = runOnWorker { if (i in queue.indices) { queue.removeAt(i); notifyUi() } }
     fun playQueued(i: Int) = runOnWorker { if (i in queue.indices) load(queue.removeAt(i), -1) }
     fun clearQueue() = runOnWorker { queue.clear(); notifyUi() }

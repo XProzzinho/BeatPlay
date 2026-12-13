@@ -74,6 +74,16 @@ class RemoteService : Service() {
                 Hub.playItem(itens[0])
                 itens.drop(1).forEach { Hub.enqueue(it) }
             }
+            "poe" -> {   // só acrescenta na fila, sem mexer no que está tocando
+                val ids = b.getStringArrayList("ids") ?: return
+                val tits = b.getStringArrayList("titulos") ?: arrayListOf()
+                val durs = b.getLongArray("durs") ?: LongArray(0)
+                val itens = ids.mapIndexed { i, id ->
+                    Hub.Item("youtube", id, tits.getOrNull(i) ?: "YouTube", durMs = durs.getOrNull(i) ?: 0L,
+                        thumb = "https://i.ytimg.com/vi/$id/hqdefault.jpg", by = "SoundBeat")
+                }
+                if (b.getBoolean("frente")) itens.reversed().forEach { Hub.enqueueFront(it) } else itens.forEach { Hub.enqueue(it) }
+            }
             "pausa" -> if (Hub.playing) Hub.togglePlay()
             "continua" -> if (!Hub.playing) Hub.togglePlay()
             "prox" -> Hub.next()
