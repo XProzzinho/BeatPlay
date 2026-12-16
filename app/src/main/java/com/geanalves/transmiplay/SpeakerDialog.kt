@@ -53,8 +53,8 @@ class SpeakerDialog(private val act: Activity, private val tv: Hub.TvConn) {
         val mute = button(if (tv.muted) "Ligar som" else "Mudo") {}
         val bar = android.widget.SeekBar(act).apply {
             max = 100; progress = tv.vol
-            progressTintList = android.content.res.ColorStateList.valueOf(Neon.purple)
-            thumbTintList = android.content.res.ColorStateList.valueOf(Neon.purple)
+            progressTintList = android.content.res.ColorStateList.valueOf(Neon.lilac)
+            thumbTintList = android.content.res.ColorStateList.valueOf(Neon.lilac)
             setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(sb: android.widget.SeekBar?, p: Int, fromUser: Boolean) {
                     if (fromUser) { tv.setVol(p, false); paint(); mute.text = "Mudo" }
@@ -68,7 +68,7 @@ class SpeakerDialog(private val act: Activity, private val tv: Hub.TvConn) {
         row.addView(mute)
         box.addView(label)
         box.addView(row, lp(top = 6))
-        box.addView(t("Renomear esta TV", 13f, Neon.purple, true).apply {
+        box.addView(t("Renomear esta TV", 13f, Neon.lilac, true).apply {
             setPadding(0, d(10), 0, d(4))
             setOnClickListener { renameDialog() }
         })
@@ -99,8 +99,8 @@ class SpeakerDialog(private val act: Activity, private val tv: Hub.TvConn) {
 
         // aviso que veio da TV
         if (tv.btMsg.isNotBlank()) {
-            body.addView(t(tv.btMsg, 14f, Color.parseColor("#93C5FD")).apply {
-                background = Neon.cardBg(act, Color.parseColor("#111B3D"), 12, Color.parseColor("#1E3A8A"), 1)
+            body.addView(t(tv.btMsg, 14f, Neon.white).apply {
+                background = Neon.cardBg(act, Neon.cardHi, 12)
                 setPadding(d(12), d(10), d(12), d(10))
             }, lp(bottom = 12))
         }
@@ -181,7 +181,7 @@ class SpeakerDialog(private val act: Activity, private val tv: Hub.TvConn) {
         body.addView(row, lp(top = 8))
         if (!st.optBoolean("scanPerm", true)) {
             body.addView(t("Se a busca não achar nada, a TV não deixou o app procurar. Use \"Parear pela TV\": escolha a caixa com o controle e ela aparece aqui em cima, pronta pra conectar.", 12f, Neon.soft), lp(top = 8))
-            body.addView(t("Dar permissão pra procurar", 13f, Neon.purple, true).apply {
+            body.addView(t("Dar permissão pra procurar", 13f, Neon.lilac, true).apply {
                 setPadding(0, d(8), 0, 0); setOnClickListener { tv.bt("ask") }
             })
         }
@@ -193,15 +193,15 @@ class SpeakerDialog(private val act: Activity, private val tv: Hub.TvConn) {
     private fun deviceRow(name: String, state: String, onTap: () -> Unit): View {
         val r = LinearLayout(act).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            background = Neon.cardBg(act, if (state == "conectada") Color.parseColor("#0C2733") else Neon.card, 14,
-                if (state == "conectada") Color.parseColor("#155E75") else Neon.stroke, 1)
+            background = Neon.cardBg(act, if (state == "conectada") Neon.greenDark else Neon.card, 14,
+                if (state == "conectada") Neon.green else Neon.stroke, 1)
             setPadding(d(12), d(8), d(8), d(8))
         }
-        r.addView(Neon.icon(act, R.drawable.ic_speaker, Neon.purple, 4), LinearLayout.LayoutParams(d(28), d(28)))
+        r.addView(Neon.icon(act, R.drawable.ic_speaker, Neon.lilac, 4), LinearLayout.LayoutParams(d(28), d(28)))
         r.addView(t(name, 15f).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setPadding(d(10), 0, d(8), 0) },
             LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
         when (state) {
-            "conectada" -> r.addView(t("✓ Conectada", 13f, Color.parseColor("#67E8F9"), true).apply { setPadding(d(8), d(8), d(8), d(8)) })
+            "conectada" -> r.addView(t("✓ Conectada", 13f, Neon.greenLight, true).apply { setPadding(d(8), d(8), d(8), d(8)) })
             "esperando" -> r.addView(t("Conectando…", 13f, Neon.soft, true).apply { setPadding(d(8), d(8), d(8), d(8)) })
             "parear" -> r.addView(button("Parear e conectar", primary = true, onClick = onTap))
             else -> r.addView(button("Conectar", primary = true, onClick = onTap))
@@ -212,7 +212,7 @@ class SpeakerDialog(private val act: Activity, private val tv: Hub.TvConn) {
     private fun button(label: String, primary: Boolean = false, onClick: () -> Unit): TextView =
         t(label, 13f, if (primary) Color.WHITE else Neon.white, true).apply {
             gravity = Gravity.CENTER
-            background = if (primary) Neon.buttonBg(act, 18) else Neon.cardBg(act, Neon.card, 18, Neon.stroke, 1)
+            background = if (primary) Neon.buttonBg(act, 18) else Neon.cardBg(act, Neon.cardHi, 14)
             setPadding(d(14), d(9), d(14), d(9))
             setOnClickListener { onClick() }
         }

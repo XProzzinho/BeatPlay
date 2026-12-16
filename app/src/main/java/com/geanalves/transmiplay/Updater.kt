@@ -46,8 +46,12 @@ object Updater {
         return if (Build.VERSION.SDK_INT >= 28) pi.longVersionCode.toInt() else @Suppress("DEPRECATION") pi.versionCode
     }
 
+    /** cópia de teste (instala do lado do app normal): não pode se atualizar, senão baixa a versão normal */
+    fun teste(ctx: Context) = ctx.packageName.endsWith(".teste")
+
     /** procura versão nova (no máximo a cada 30 min, a não ser que force) */
     fun check(ctx: Context, force: Boolean = false, autoDownload: Boolean = false) {
+        if (teste(ctx)) { if (force) { message = "Esta é a versão de teste: ela não se atualiza"; changed() }; return }
         val now = System.currentTimeMillis()
         if (!force && now - lastCheck < 30 * 60_000) return
         if (stage == Stage.DOWNLOADING || stage == Stage.INSTALLING) return

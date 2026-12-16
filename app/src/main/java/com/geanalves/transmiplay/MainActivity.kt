@@ -41,69 +41,75 @@ import java.net.URL
 import kotlin.concurrent.thread
 
 /**
- * Tela principal do Transmiplay no visual roxo: Início, Controle e Configurações.
+ * Tela principal do Transmiplay no visual roxo: Início, Músicas e Ajustes.
  */
 class MainActivity : Activity() {
     private val ui = Handler(Looper.getMainLooper())
-    private var tab = 0          // 0 início, 2 controle, 3 configurações (1 abre o navegador)
-    private var source = -1      // 0 link, 1 arquivos, 2 som do celular
+    private var tab = 0          // 0 início, 2 músicas, 3 ajustes
+    private var source = -1      // último modo usado: 0 link, 1 arquivos, 2 som do celular, 3 espelhar, 4 festa
 
     private lateinit var root: FrameLayout
     private lateinit var pages: List<View>
-    private lateinit var navItems: List<Pair<ImageView, TextView>>
+    private lateinit var navItems: List<Triple<Int, ImageView, TextView>>
     private lateinit var updateBar: LinearLayout
     private lateinit var updateText: TextView
     private lateinit var updateBtn: TextView
 
+    // topo
+    private lateinit var ondeLuz: View
+    private lateinit var ondeNome: TextView
+
     // início
-    private lateinit var wifiPill: LinearLayout
-    private lateinit var wifiTitle: TextView
-    private lateinit var wifiSub: TextView
-    private lateinit var sourceCards: List<LinearLayout>
+    private lateinit var tvView: TvPreview
+    private lateinit var tempoRow: LinearLayout
+    private lateinit var seek: SeekBar
+    private lateinit var timeText: TextView
+    private lateinit var pausaBtn: Triple<LinearLayout, ImageView, TextView>
+    private lateinit var nextBtn: View
+    private lateinit var extraRow: LinearLayout
+    private lateinit var prevBtn: View
+    private lateinit var pararGrupo: TextView
+    private lateinit var pedido: EditText
+    private lateinit var sourceCards: Map<Int, TextView>
+    private lateinit var recentBox: LinearLayout
+
+    // janelas
     private lateinit var linkPanel: LinearLayout
     private lateinit var filesPanel: LinearLayout
     private lateinit var boxPanel: LinearLayout
     private lateinit var mirrorPanel: LinearLayout
-    private lateinit var mirrorButton: LinearLayout
     private lateinit var partyPanel: LinearLayout
-    private lateinit var partyBox: LinearLayout
-    private lateinit var groupBar: LinearLayout
-    private lateinit var otherGroups: LinearLayout
-    private lateinit var ctrlTitle: TextView
-    private var wantMirror = false
-    private var partyKey = ""
-    private var styleRowsRefresh: (() -> Unit)? = null
+    private lateinit var tvsPanel: LinearLayout
     private lateinit var linkInput: EditText
     private lateinit var trackBox: LinearLayout
     private lateinit var boxButton: LinearLayout
     private lateinit var boxButtonText: TextView
+    private lateinit var mirrorButton: LinearLayout
+    private lateinit var partyBox: LinearLayout
+    private lateinit var wifiLuz: View
+    private lateinit var wifiText: TextView
     private lateinit var tvList: LinearLayout
     private lateinit var selectedText: TextView
-
-    // controle
-    private lateinit var ctrlEmpty: LinearLayout
-    private lateinit var ctrlActive: LinearLayout
-    private lateinit var orbit: OrbitView
-    private lateinit var tvCountText: TextView
-    private lateinit var thumb: ImageView
-    private lateinit var thumbBadge: TextView
-    private lateinit var nowTitle: TextView
-    private lateinit var seek: SeekBar
-    private lateinit var timeText: TextView
-    private lateinit var prevBtn: View
-    private lateinit var nextBtn: View
     private lateinit var syncCard: TextView
+    private lateinit var groupBar: LinearLayout
+    private lateinit var otherGroups: LinearLayout
+
+    // músicas
+    private lateinit var filaBox: LinearLayout
+    private lateinit var agoraBox: LinearLayout
     private lateinit var queueBox: LinearLayout
-    private lateinit var recentBox: LinearLayout
     private lateinit var libraryBox: LinearLayout
+
+    private var wantMirror = false
+    private var partyKey = ""
     private var libraryKey = ""
     private var dragging = false
     private var thumbUrl: String? = null
     private var speakerDlg: SpeakerDialog? = null
     private var lastBtMsg = ""
 
-    // configurações
-    private lateinit var qualityRadios: List<Neon.Radio>
+    // ajustes
+    private lateinit var ajusteFesta: LinearLayout
     private lateinit var versionText: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -171,17 +177,17 @@ class MainActivity : Activity() {
         val mode = i.getIntExtra(EXTRA_MODE, -2)
         if (mode >= 0) { selectTab(0); selectSource(mode) }
         if (mode == -1) selectTab(0)
-        if (i.getBooleanExtra(EXTRA_CONTROL, false)) selectTab(2)
+        if (i.getBooleanExtra(EXTRA_CONTROL, false)) irParaTv()
         when (i.action) {
             Intent.ACTION_SEND -> {
                 val type = i.type ?: ""
                 if (type.startsWith("text")) {
                     val text = i.getStringExtra(Intent.EXTRA_TEXT) ?: return
                     val url = Regex("""https?://\S+""").find(text)?.value ?: return
-                    selectSource(0)
+                    guardaFonte(0)
                     linkInput.setText(url)
                     Hub.playLink(url)
-                    selectTab(2)
+                    irParaTv()
                 } else {
                     @Suppress("DEPRECATION")
                     val u = i.getParcelableExtra<Uri>(Intent.EXTRA_STREAM) ?: return
@@ -205,427 +211,172 @@ class MainActivity : Activity() {
     private fun d(v: Int) = dp(this, v)
     private fun t(s: CharSequence, size: Float = 15f, color: Int = Neon.white, bold: Boolean = false) =
         Neon.text(this, s, size, color, bold)
+    private fun lp(w: Int = MATCH_PARENT, h: Int = WRAP_CONTENT, peso: Float = 0f, cima: Int = 0, baixo: Int = 0, antes: Int = 0) =
+        LinearLayout.LayoutParams(w, h, peso).apply { topMargin = d(cima); bottomMargin = d(baixo); marginStart = d(antes) }
+    private fun linha() = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+    private fun coluna() = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+    /** fundo que responde ao toque */
+    private fun tocavel(cor: Int = Neon.card, raio: Int = 18) = android.graphics.drawable.RippleDrawable(
+        android.content.res.ColorStateList.valueOf(Color.argb(60, 255, 255, 255)), Neon.cardBg(this, cor, raio), Neon.cardBg(this, Color.WHITE, raio))
 
     private fun buildUi(): View {
         root = FrameLayout(this).apply { background = Neon.background() }
-        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val col = coluna()
         root.addView(col, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
 
-        // ---- topo: ☰  [logo] Transmiplay  ⚙
-        val top = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(d(6), d(10), d(6), d(6))
+        // ---- topo: logo BeatPlay, volume das TVs e onde está tocando
+        val top = linha().apply { setPadding(d(16), d(10), d(16), d(8)) }
+        top.addView(ImageView(this).apply { setImageResource(R.drawable.logo) }, lp(d(32), d(32)))
+        top.addView(t("BeatPlay", 19f, Neon.white, true).apply { maxLines = 1 }, lp(WRAP_CONTENT, antes = 6))
+        top.addView(View(this), lp(0, 1, 1f))
+        top.addView(Neon.icon(this, R.drawable.ic_speaker, Neon.lilac, 12) { volumeDialog() }.apply {
+            background = tocavel(raio = 24); contentDescription = "Volume das TVs"
+        }, lp(d(48), d(48)))
+        val onde = linha().apply {
+            background = tocavel(raio = 24); setPadding(d(14), 0, d(10), 0); minimumHeight = d(48)
+            setOnClickListener { abrirOnde() }
         }
-        val menu = Neon.icon(this, R.drawable.ic_menu, Neon.white, 10)
-        menu.setBackgroundResource(android.R.drawable.list_selector_background)
-        menu.setOnClickListener { showMenu(menu) }
-        top.addView(menu, LinearLayout.LayoutParams(d(46), d(46)))
-        val brandRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-        brandRow.addView(ImageView(this).apply { setImageResource(R.drawable.logo) }, LinearLayout.LayoutParams(d(30), d(30)))
-        brandRow.addView(Neon.brand(this, "Beat", "Play", 22f).apply { setPadding(d(8), 0, 0, 0) })
-        top.addView(brandRow, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-        // ⏹ PARAR TUDO: para em todas as TVs, a caixinha e o espelhamento
-        val pararTudo = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
-            background = Neon.cardBg(this@MainActivity, Color.parseColor("#E5243B"), 20, 0, 0)
-            setPadding(d(10), d(6), d(12), d(6))
-            contentDescription = "Parar tudo"
-            setOnClickListener {
-                Hub.pararTudo(); CaptureService.stop(this@MainActivity)
-                Toast.makeText(this@MainActivity, "⏹ Parado em todas as TVs", Toast.LENGTH_SHORT).show()
-            }
-            addView(ImageView(this@MainActivity).apply { setImageResource(R.drawable.ic_stop); setColorFilter(Color.WHITE) }, LinearLayout.LayoutParams(d(18), d(18)))
-            addView(t("Parar tudo", 13f, Color.WHITE, true).apply { setPadding(d(5), 0, 0, 0) })
-        }
-        top.addView(pararTudo, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginEnd = d(4) })
-        // 🔊 VOLUME das TVs
-        top.addView(Neon.icon(this, R.drawable.ic_speaker, Color.parseColor("#34D399"), 10) { volumeDialog() }.apply {
-            background = Neon.neonBg(this@MainActivity, Color.parseColor("#34D399"), 23)
-            contentDescription = "Volume das TVs"
-        }, LinearLayout.LayoutParams(d(42), d(42)).apply { marginEnd = d(2) })
-        top.addView(Neon.icon(this, R.drawable.ic_settings, Neon.lilac, 10) { selectTab(3) }, LinearLayout.LayoutParams(d(46), d(46)))
+        ondeLuz = View(this)
+        onde.addView(ondeLuz, lp(d(10), d(10)))
+        ondeNome = t("", 15f, Neon.white, true).apply { maxLines = 1; maxWidth = d(118); ellipsize = TextUtils.TruncateAt.END; setPadding(d(8), 0, d(4), 0) }
+        onde.addView(ondeNome)
+        onde.addView(Neon.icon(this, R.drawable.ic_baixo, Neon.soft, 0), lp(d(22), d(22)))
+        top.addView(onde, lp(WRAP_CONTENT, antes = 8))
         col.addView(top)
 
         // ---- barrinha de atualização
-        updateBar = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            background = Neon.cardBg(this@MainActivity, Neon.cardHi, 14, Neon.purple2, 1)
+        updateBar = linha().apply {
+            background = Neon.cardBg(this@MainActivity, Neon.cardHi, 16)
             setPadding(d(12), d(8), d(8), d(8))
             visibility = View.GONE
         }
-        updateBar.addView(Neon.icon(this, R.drawable.ic_update, Neon.lilac, 4), LinearLayout.LayoutParams(d(28), d(28)))
-        updateText = t("", 13f).apply { setPadding(d(8), 0, d(8), 0) }
-        updateBar.addView(updateText, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        updateBar.addView(Neon.icon(this, R.drawable.ic_update, Neon.lilac, 4), lp(d(28), d(28)))
+        updateText = t("", 14f).apply { setPadding(d(8), 0, d(8), 0) }
+        updateBar.addView(updateText, lp(0, WRAP_CONTENT, 1f))
         updateBtn = t("Atualizar", 14f, Neon.onAccent, true).apply {
-            background = Neon.buttonBg(this@MainActivity, 18)
+            background = Neon.buttonBg(this@MainActivity, 14); gravity = Gravity.CENTER; minHeight = d(44)
             setPadding(d(16), d(8), d(16), d(8))
             setOnClickListener { onUpdateClick() }
         }
         updateBar.addView(updateBtn)
-        col.addView(updateBar, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
-            marginStart = d(14); marginEnd = d(14); bottomMargin = d(6)
-        })
+        col.addView(updateBar, lp(baixo = 6).apply { marginStart = d(16); marginEnd = d(16) })
 
         // ---- páginas
+        buildPaineis()
         val holder = FrameLayout(this)
-        pages = listOf(buildHome(), View(this), buildControl(), buildSettings())
+        pages = listOf(buildHome(), View(this), buildMusicas(), buildSettings())
         pages.forEach { holder.addView(it, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT)) }
-        col.addView(holder, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+        col.addView(holder, lp(h = 0, peso = 1f))
 
         // ---- barra de baixo
-        val nav = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            background = android.graphics.drawable.LayerDrawable(arrayOf(
-                android.graphics.drawable.ColorDrawable(Neon.stroke), android.graphics.drawable.ColorDrawable(Neon.bgBottom),
-            )).apply { setLayerInset(1, 0, d(1), 0, 0) }
-            setPadding(0, d(8), 0, d(10))
+        val nav = linha().apply { setBackgroundColor(Neon.bgBottom); setPadding(0, d(2), 0, d(4)) }
+        navItems = listOf(Triple(0, R.drawable.ic_home, "Início"), Triple(2, R.drawable.ic_music, "Músicas"), Triple(3, R.drawable.ic_settings, "Ajustes")).map { (i, ic, label) ->
+            val item = coluna().apply { gravity = Gravity.CENTER; minimumHeight = d(66); setOnClickListener { selectTab(i) } }
+            val iv = Neon.icon(this, ic, Neon.soft, 1)
+            val tv = t(label, 14f, Neon.soft).apply { gravity = Gravity.CENTER; maxLines = 1; setPadding(0, d(3), 0, 0) }
+            item.addView(iv, lp(d(28), d(28)))
+            item.addView(tv, lp())
+            nav.addView(item, lp(0, WRAP_CONTENT, 1f))
+            Triple(i, iv, tv)
         }
-        val navDefs = listOf(
-            R.drawable.ic_home to "Início",
-            R.drawable.ic_globe to "Navegador",
-            R.drawable.ic_bars to "Controle",
-            R.drawable.ic_settings to "Configurações",
-        )
-        navItems = navDefs.mapIndexed { i, (ic, label) ->
-            val item = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER
-                setOnClickListener { selectTab(i) }
-                if (i == 1) visibility = View.GONE // o navegador saiu do app
-            }
-            val iv = Neon.icon(this, ic, Neon.soft, 2)
-            val tv = t(label, 11f, Neon.soft).apply { gravity = Gravity.CENTER; maxLines = 1 }
-            item.addView(iv, LinearLayout.LayoutParams(d(28), d(28)))
-            item.addView(tv, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-            nav.addView(item, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-            iv to tv
-        }
-        col.addView(nav, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        col.addView(nav, lp())
 
         selectTab(0)
-        selectSource(source)
-        addAiButton()
         return root
     }
 
+    /** 0 Início, 2 Músicas, 3 Ajustes */
     private fun selectTab(i: Int) {
-        if (i == 1) { selectTab(0); return } // o navegador saiu do app
-        tab = i
-        pages.forEachIndexed { k, v -> v.visibility = if (k == i) View.VISIBLE else View.GONE }
-        navItems.forEachIndexed { k, (iv, tv) ->
-            val c = if (k == i) Neon.purple2 else Neon.soft
-            iv.setColorFilter(c); tv.setTextColor(c)
+        tab = if (i == 1) 0 else i
+        pages.forEachIndexed { k, v -> v.visibility = if (k == tab) View.VISIBLE else View.GONE }
+        navItems.forEach { (k, iv, tv) ->
+            iv.setColorFilter(if (k == tab) Neon.lilac else Neon.soft)
+            tv.setTextColor(if (k == tab) Neon.white else Neon.soft)
+            tv.typeface = if (k == tab) Neon.forte(this) else Neon.normal(this)
+            (tv.parent as View).isSelected = k == tab
         }
         refresh()
     }
 
+    /** volta pra TV do Início, onde ficam os controles do que está tocando */
+    private fun irParaTv() {
+        folha?.dismiss()
+        selectTab(0)
+        (pages[0] as ScrollView).smoothScrollTo(0, 0)
+    }
+
     private fun scrollPage(content: LinearLayout) = ScrollView(this).apply {
         isFillViewport = true
+        isVerticalScrollBarEnabled = false
         addView(content)
     }
 
     private fun section(title: String, action: View? = null): LinearLayout {
-        val r = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(d(2), d(18), d(2), d(10))
-        }
-        r.addView(t(title, 17f, Neon.white, true).apply { letterSpacing = 0.01f }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        val r = linha().apply { setPadding(0, d(22), 0, d(10)) }
+        r.addView(t(title, 17f, Neon.white, true), lp(0, WRAP_CONTENT, 1f))
         if (action != null) r.addView(action)
         return r
     }
 
+    // ------------------------------------------------------------------ janela que sobe de baixo
+
+    private var folha: android.app.Dialog? = null
+
+    private fun abrirFolha(titulo: String, conteudo: View) {
+        folha?.dismiss()
+        (conteudo.parent as? android.view.ViewGroup)?.removeView(conteudo)
+        val dlg = android.app.Dialog(this, android.R.style.Theme_DeviceDefault_Dialog_NoActionBar)
+        val alturaMax = (resources.displayMetrics.heightPixels * 0.74).toInt()
+        val rolagem = object : ScrollView(this) {
+            override fun onMeasure(w: Int, h: Int) {
+                // com o teclado aberto sobra menos espaço: respeita o menor dos dois
+                val livre = View.MeasureSpec.getSize(h).let { if (View.MeasureSpec.getMode(h) == View.MeasureSpec.UNSPECIFIED || it == 0) alturaMax else minOf(it, alturaMax) }
+                super.onMeasure(w, View.MeasureSpec.makeMeasureSpec(livre, View.MeasureSpec.AT_MOST))
+            }
+        }.apply { isVerticalScrollBarEnabled = false; addView(conteudo, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT)) }
+        val col = coluna().apply {
+            val r = d(26).toFloat()
+            background = GradientDrawable().apply { setColor(Neon.fundoFolha); cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f) }
+            setPadding(d(16), d(14), d(16), d(16))
+        }
+        val cab = linha()
+        cab.addView(t(titulo, 21f, Neon.white, true), lp(0, WRAP_CONTENT, 1f))
+        cab.addView(Neon.icon(this, R.drawable.ic_close, Neon.soft, 12) { dlg.dismiss() }.apply { contentDescription = "Fechar" }, lp(d(48), d(48)))
+        col.addView(cab, lp(baixo = 4))
+        col.addView(rolagem, lp(h = WRAP_CONTENT, peso = 1f))
+        dlg.setContentView(col)
+        dlg.setCanceledOnTouchOutside(true)
+        dlg.window?.apply {
+            setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
+            setGravity(Gravity.BOTTOM)
+            setLayout(MATCH_PARENT, WRAP_CONTENT)
+            setDimAmount(0.7f); addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            navigationBarColor = Neon.fundoFolha
+            setWindowAnimations(android.R.style.Animation_InputMethod)
+            @Suppress("DEPRECATION")
+            setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        }
+        dlg.setOnDismissListener { rolagem.removeAllViews(); if (folha === dlg) folha = null }
+        folha = dlg
+        dlg.show()
+    }
+
+    override fun onDestroy() { folha?.dismiss(); super.onDestroy() }
+
     // ================================================================== INÍCIO
 
     private fun buildHome(): View {
-        val c = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(d(16), d(4), d(16), d(20)) }
+        val c = coluna().apply { setPadding(d(16), d(4), d(16), d(20)) }
 
-        // Wi-Fi
-        wifiPill = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(d(10), d(8), d(18), d(8))
-        }
-        val check = ImageView(this).apply {
-            setImageResource(R.drawable.ic_check); setColorFilter(Neon.onAccent)
-            background = Neon.circle(Neon.green); setPadding(d(6), d(6), d(6), d(6))
-        }
-        wifiPill.addView(check, LinearLayout.LayoutParams(d(34), d(34)))
-        val wcol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(d(12), 0, 0, 0) }
-        wifiTitle = t("Rede Wi-Fi conectada", 15f, Color.parseColor("#4ADE80"), true)
-        wifiSub = t("", 12f, Color.parseColor("#A7B4D6"))
-        wcol.addView(wifiTitle); wcol.addView(wifiSub)
-        wifiPill.addView(wcol)
-        c.addView(wifiPill, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = d(4) })
-
-        // o que transmitir
-        c.addView(section("O que transmitir?"))
-        val defs = listOf(
-            Triple(R.drawable.ic_star, "Modo\nfesta", 4),
-            Triple(R.drawable.ic_folder, "Vídeos do\ncelular", 1),
-            Triple(R.drawable.ic_link, "Link\n(YouTube...)", 0),
-            Triple(R.drawable.ic_speaker, "Som do\ncelular", 2),
-            Triple(R.drawable.ic_cast, "Espelhar\na tela", 3),
-        )
-        val cards = mutableListOf<LinearLayout>()
-        val grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        // 3 em cima e 2 embaixo, cada um com a sua cor neon
-        var idx = 0
-        for (porLinha in listOf(3, 2)) {
-            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            for (colI in 0 until porLinha) {
-                val (ic, label, key) = defs[idx++]
-                val cor = corFonte(key)
-                val card = LinearLayout(this).apply {
-                    orientation = LinearLayout.VERTICAL
-                    gravity = Gravity.CENTER
-                    background = Neon.neonBg(this@MainActivity, cor, 20)
-                    setPadding(d(6), d(if (porLinha == 3) 16 else 13), d(6), d(if (porLinha == 3) 14 else 12))
-                    setOnClickListener { if (key == -10) selectTab(1) else selectSource(key) }
-                    tag = key
-                }
-                card.addView(Neon.icon(this, ic, cor, 1), LinearLayout.LayoutParams(d(32), d(32)))
-                card.addView(t(label, 13.5f, Neon.white, true).apply { gravity = Gravity.CENTER; setPadding(0, d(6), 0, 0) })
-                row.addView(card, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply {
-                    if (colI > 0) marginStart = d(5); if (colI < porLinha - 1) marginEnd = d(5)
-                    bottomMargin = d(10)
-                })
-                cards += card
-            }
-            grid.addView(row)
-        }
-        sourceCards = cards
-        c.addView(grid)
-
-        // painel link
-        linkPanel = panel()
-        linkPanel.addView(t("Cole um link do YouTube, de um vídeo/áudio (mp4, mp3, m3u8) ou uma lista de canais (.m3u)", 13f, Neon.soft))
-        linkInput = EditText(this).apply {
-            hint = "https://..."
-            setHintTextColor(Neon.soft); setTextColor(Neon.white)
-            inputType = InputType.TYPE_TEXT_VARIATION_URI
-            isSingleLine = true
-            background = Neon.cardBg(this@MainActivity, Color.parseColor("#0A1028"), 12)
-            setPadding(d(12), d(12), d(12), d(12))
-        }
-        linkPanel.addView(linkInput, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = d(10); bottomMargin = d(10) })
-        val lr = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        lr.addView(smallButton("Colar") {
-            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            cm.primaryClip?.getItemAt(0)?.coerceToText(this)?.let { linkInput.setText(it) }
-        }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-        lr.addView(smallButton("+ Fila") {
-            val u = linkInput.text.toString().trim()
-            if (!u.startsWith("http")) toast("Cole um link que comece com http")
-            else { Hub.playLink(u, queueIt = true); toast(if (Hub.current != null) "Na fila: vai tocar depois do atual" else "Tocando") }
-        }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { marginStart = d(8) })
-        lr.addView(Neon.bigButton(this, "Transmitir", R.drawable.ic_cast) {
-            val u = linkInput.text.toString().trim()
-            if (!u.startsWith("http")) toast("Cole um link que comece com http")
-            else { Hub.playLink(u); selectTab(2) }
-        }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 2f).apply { marginStart = d(8) })
-        linkPanel.addView(lr)
-        c.addView(linkPanel)
-
-        // painel arquivos
-        filesPanel = panel()
-        filesPanel.addView(Neon.bigButton(this, "Escolher vídeos e músicas", R.drawable.ic_folder) { pickMedia() })
-        trackBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, d(10), 0, 0) }
-        filesPanel.addView(trackBox)
-        c.addView(filesPanel)
-
-        // painel caixinha
-        boxPanel = panel()
-        boxPanel.addView(t("Toque o que quiser no celular (qualquer app ou site): o som sai nas TVs, como uma caixinha Bluetooth.", 13f, Neon.soft))
-        boxButton = Neon.bigButton(this, "Ligar som nas TVs", R.drawable.ic_speaker) { toggleCaixinha() }
-        boxButtonText = (boxButton.getChildAt(1) as TextView)
-        boxPanel.addView(boxButton, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = d(12) })
-        boxPanel.addView(t("Precisa de Android 10 ou mais novo. Alguns apps bloqueiam a captura do som.", 12f, Neon.soft).apply {
-            setPadding(0, d(8), 0, 0)
-        })
-        c.addView(boxPanel)
-
-        // painel espelhar
-        mirrorPanel = panel()
-        mirrorPanel.addView(t("A tela do celular aparece em todas as TVs do grupo, com o som junto (Android 10 ou mais novo pro som). " +
-            "Bom pra jogos, fotos, apps que não deixam transmitir e apresentações.", 13f, Neon.soft))
-        mirrorButton = Neon.bigButton(this, "Espelhar a tela nas TVs", R.drawable.ic_cast) { toggleMirror() }
-        mirrorPanel.addView(mirrorButton, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = d(12) })
-        mirrorPanel.addView(t("Gire o celular que a TV gira junto. Tem um atraso pequeno (uns 0,3 s) pra todas as TVs ficarem juntas.", 12f, Neon.soft).apply {
-            setPadding(0, d(8), 0, 0)
-        })
-        c.addView(mirrorPanel)
-
-        // painel festa
-        partyPanel = panel()
-        partyBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
-        partyPanel.addView(partyBox)
-        c.addView(partyPanel)
-
-        // playlists e mais tocadas
-        libraryBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        c.addView(libraryBox)
-
-        // continuar assistindo
-        recentBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        c.addView(recentBox)
-
-        // TVs
-        c.addView(section("Televisões encontradas", Neon.icon(this, R.drawable.ic_refresh, Neon.lilac, 6) {
-            toast("Procurando TVs, Chromecast e Smart TVs no Wi-Fi…")
-            Cast.refresh()
-            refresh()
-        }.apply { layoutParams = LinearLayout.LayoutParams(d(36), d(36)) }))
-        groupBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        c.addView(android.widget.HorizontalScrollView(this).apply {
-            isHorizontalScrollBarEnabled = false
-            addView(groupBar)
-        }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = d(10) })
-        tvList = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        c.addView(tvList)
-        otherGroups = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        c.addView(otherGroups)
-
-        val sel = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            background = Neon.cardBg(this@MainActivity)
-            setPadding(d(14), d(14), d(14), d(14))
-        }
-        sel.addView(Neon.icon(this, R.drawable.ic_cast, Neon.purple2, 6), LinearLayout.LayoutParams(d(38), d(38)))
-        selectedText = t("", 14f).apply { setPadding(d(12), 0, 0, 0) }
-        sel.addView(selectedText, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-        c.addView(sel, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = d(4) })
-
-        c.addView(Neon.bigButton(this, "Transmitir para todas", R.drawable.ic_play) { transmitAll() },
-            LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = d(16) })
-        return scrollPage(c)
-    }
-
-    private fun panel() = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        background = Neon.cardBg(this@MainActivity, Neon.cardHi, 16, Neon.purple, 1)
-        setPadding(d(14), d(14), d(14), d(14))
-        visibility = View.GONE
-        layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = d(4) }
-    }
-
-    private fun smallButton(label: String, onClick: () -> Unit) = t(label, 15f, Neon.white, true).apply {
-        gravity = Gravity.CENTER
-        background = Neon.cardBg(this@MainActivity, Neon.card, 26)
-        setPadding(d(12), d(14), d(12), d(14))
-        setOnClickListener { onClick() }
-    }
-
-    /** cor neon de cada botão de "O que transmitir?" */
-    private fun corFonte(k: Any?) = when (k) {
-        4 -> Color.parseColor("#38BDF8")   // modo festa: azul
-        1 -> Color.parseColor("#A78BFA")   // vídeos: roxo
-        0 -> Color.parseColor("#FB7185")   // link: rosa
-        2 -> Color.parseColor("#34D399")   // som: verde
-        3 -> Color.parseColor("#FBBF24")   // espelhar: amarelo
-        else -> Neon.purple
-    }
-
-    private fun selectSource(k: Int) {
-        source = if (source == k && k >= 0 && ::linkPanel.isInitialized && panelFor(k)?.visibility == View.VISIBLE) -1 else k
-        getPreferences(MODE_PRIVATE).edit().putInt("source", source).apply()
-        if (!::sourceCards.isInitialized) return
-        sourceCards.forEach { card ->
-            val on = card.tag == source
-            card.background = Neon.neonBg(this, corFonte(card.tag), 20, on)
-        }
-        listOf(0 to linkPanel, 1 to filesPanel, 2 to boxPanel, 3 to mirrorPanel, 4 to partyPanel).forEach { (k2, p) ->
-            p.visibility = if (k2 == source) View.VISIBLE else View.GONE
-        }
-    }
-
-    private fun panelFor(k: Int) = when (k) { 0 -> linkPanel; 1 -> filesPanel; 2 -> boxPanel; 3 -> mirrorPanel; 4 -> partyPanel; else -> null }
-
-    private fun transmitAll() {
-        Hub.groupTvs().forEach { if (!it.enabled) it.setOn(true) }
-        when {
-            Hub.groupTvs().isEmpty() && Cast.devices.none { it.enabled && it.group == Hub.active.group } ->
-                toast("Nenhuma TV nesse grupo. Abra o BeatTV na TV, no mesmo Wi-Fi.")
-            Hub.current != null || Hub.live -> selectTab(2)
-            source == 0 && linkInput.text.startsWith("http") -> { Hub.playLink(linkInput.text.toString().trim()); selectTab(2) }
-            source == 1 && Hub.tracks.isNotEmpty() -> { Hub.playTrack(0); selectTab(2) }
-            source == 1 -> pickMedia()
-            source == 2 -> toggleCaixinha()
-            source == 3 -> toggleMirror()
-            else -> if (source != 4) selectSource(4)
-        }
-    }
-
-    // ================================================================== CONTROLE
-
-    private fun buildControl(): View {
-        val c = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(d(16), d(4), d(16), d(20))
-        }
-        // vazio
-        ctrlEmpty = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
-        ctrlEmpty.addView(ImageView(this).apply { setImageResource(R.drawable.logo); alpha = 0.9f }, LinearLayout.LayoutParams(d(120), d(120)).apply { topMargin = d(40) })
-        ctrlEmpty.addView(t("Nada transmitindo agora", 20f, Neon.white, true).apply { gravity = Gravity.CENTER; setPadding(0, d(20), 0, d(6)) }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-        ctrlEmpty.addView(t("Escolha o modo festa, um vídeo do celular, um link ou o som do celular na aba Início.", 14f, Neon.soft).apply {
-            gravity = Gravity.CENTER
-        }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-        ctrlEmpty.addView(Neon.bigButton(this, "Ir para o Início", R.drawable.ic_home) { selectTab(0) },
-            LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = d(24) })
-        c.addView(ctrlEmpty, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-
-        // ativo: "TVs em órbita"
-        ctrlActive = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
-        ctrlTitle = t("Transmissão Ativa", 22f, Neon.white, true).apply { gravity = Gravity.CENTER; setPadding(0, d(4), 0, d(2)) }
-        ctrlActive.addView(ctrlTitle, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-        ctrlActive.addView(t("Toque numa TV para tirar ou pôr na transmissão", 13f, Neon.soft).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-        orbit = OrbitView(this).apply {
-            contentDescription = "Controle da transmissão: toque no meio para tocar ou pausar, arraste o anel para avançar"
-            onToggle = { Hub.togglePlay() }
-            onTv = { i ->
-                val tvs = Hub.groupTvs(); val ext = extInGroup()
-                when {
-                    i < tvs.size -> tvs[i].let { it.setOn(!it.enabled) }
-                    i < tvs.size + ext.size -> ext[i - tvs.size].let { it.setEnabled(!it.enabled) }
-                    else -> PhoneSpeaker.setEnabled(!PhoneSpeaker.enabled)
-                }
-            }
-            onSeek = { p -> Hub.current?.durMs?.takeIf { it > 0 }?.let { Hub.seek((it * p).toLong()) } }
-        }
-        ctrlActive.addView(orbit, LinearLayout.LayoutParams(MATCH_PARENT, d(390)).apply { topMargin = d(8) })
-        ctrlActive.addView(t("Transmitindo para", 15f, Neon.soft).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-        tvCountText = t("", 32f, Neon.lilac, true).apply { gravity = Gravity.CENTER }
-        ctrlActive.addView(tvCountText, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-
-        // o que está tocando (cartão de vidro)
-        val nowCard = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            background = Neon.cardBg(this@MainActivity, Neon.card, 20, 0, 0)
-            setPadding(d(10), d(10), d(14), d(10))
-        }
-        thumb = ImageView(this).apply {
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            setImageResource(R.drawable.logo)
-            background = Neon.cardBg(this@MainActivity, Neon.cardHi, 12, 0, 0)
-            clipToOutline = true
-        }
-        nowCard.addView(thumb, LinearLayout.LayoutParams(d(64), d(64)))
-        val nowCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(d(14), 0, 0, 0) }
-        nowTitle = t("", 15f, Neon.white, true).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END }
-        nowCol.addView(nowTitle)
-        thumbBadge = t("", 12f, Neon.lilac, true).apply { setPadding(0, d(4), 0, 0) }
-        nowCol.addView(thumbBadge)
-        nowCard.addView(nowCol, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-        ctrlActive.addView(nowCard, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = d(18) })
+        // a TV: o que está passando agora
+        tvView = TvPreview(this)
+        c.addView(tvView, lp())
 
         seek = SeekBar(this).apply {
             progressTintList = android.content.res.ColorStateList.valueOf(Neon.lilac)
-            thumbTintList = android.content.res.ColorStateList.valueOf(Neon.purple)
-            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(Neon.track)
+            thumbTintList = android.content.res.ColorStateList.valueOf(Neon.white)
+            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(Neon.stroke)
+            contentDescription = "Avançar ou voltar"
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(s: SeekBar?, p: Int, fromUser: Boolean) {
                     if (fromUser) timeText.text = "${fmt(p * 1000L)} / ${fmt(Hub.current?.durMs ?: 0)}"
@@ -634,310 +385,470 @@ class MainActivity : Activity() {
                 override fun onStopTrackingTouch(s: SeekBar?) { dragging = false; Hub.seek((s?.progress ?: 0) * 1000L) }
             })
         }
-        ctrlActive.addView(seek, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = d(14) })
-        timeText = t("0:00 / 0:00", 13f, Neon.soft).apply { gravity = Gravity.CENTER }
-        ctrlActive.addView(timeText, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        timeText = t("0:00 / 0:00", 13f, Neon.soft)
+        tempoRow = linha()
+        tempoRow.addView(seek, lp(0, d(40), 1f))
+        tempoRow.addView(timeText)
+        c.addView(tempoRow, lp(cima = 6))
 
-        val btns = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setPadding(0, d(16), 0, 0) }
-        fun ctl(ic: Int, label: String, f: () -> Unit): LinearLayout {
-            val b = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
+        // controles grandes
+        val ctl = linha()
+        fun grande(ic: Int, label: String, cor: Int, fundo: Int, peso: Float, f: () -> Unit): Triple<LinearLayout, ImageView, TextView> {
+            val b = coluna().apply {
+                gravity = Gravity.CENTER; background = tocavel(fundo); minimumHeight = d(74)
                 setOnClickListener { f() }
-                contentDescription = label
             }
-            val iv = ImageView(this).apply {
-                setImageResource(ic); setColorFilter(Neon.white)
-                background = Neon.circle(Neon.card, Neon.stroke, d(1))
-                setPadding(d(14), d(14), d(14), d(14))
+            val iv = Neon.icon(this, ic, cor, 0)
+            val tx = t(label, 15f, cor, true).apply { gravity = Gravity.CENTER; maxLines = 1; setPadding(0, d(4), 0, 0) }
+            b.addView(iv, lp(d(26), d(26))); b.addView(tx)
+            ctl.addView(b, lp(0, WRAP_CONTENT, peso, antes = if (ctl.childCount > 0) 10 else 0))
+            return Triple(b, iv, tx)
+        }
+        pausaBtn = grande(R.drawable.ic_pause, "Pausar", Color.WHITE, Neon.purple, 1.25f) {
+            if (Hub.current != null) Hub.togglePlay() else if (Hub.queue.isNotEmpty()) Hub.playQueued(0)
+        }
+        nextBtn = grande(R.drawable.ic_next, "Próxima", Neon.white, Neon.card, 1f) { Hub.next() }.first
+        grande(R.drawable.ic_stop, "Parar tudo", Neon.redLight, Neon.card, 1.08f) {
+            Hub.pararTudo(); CaptureService.stop(this)
+            toast("Parado em todas as TVs")
+        }
+        c.addView(ctl, lp(cima = 10))
+
+        // controles menores
+        extraRow = linha()
+        fun pequeno(ic: Int?, label: String, fala: String, f: () -> Unit): View {
+            val b = linha().apply {
+                gravity = Gravity.CENTER; background = tocavel(raio = 16); minimumHeight = d(50)
+                contentDescription = fala; setOnClickListener { f() }
             }
-            b.addView(iv, LinearLayout.LayoutParams(d(52), d(52)))
-            b.addView(t(label, 12f, Neon.soft).apply { gravity = Gravity.CENTER; setPadding(0, d(6), 0, 0) },
-                LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-            btns.addView(b, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+            if (ic != null) b.addView(Neon.icon(this, ic, Neon.lilac, 0), lp(d(20), d(20)).apply { marginEnd = d(6) })
+            b.addView(t(label, 14f).apply { maxLines = 1 })
+            extraRow.addView(b, lp(0, WRAP_CONTENT, 1f, antes = if (extraRow.childCount > 0) 10 else 0))
             return b
         }
-        prevBtn = ctl(R.drawable.ic_prev, "Anterior") { Hub.prev() }
-        ctl(R.drawable.ic_rewind10, "−10s") { Hub.skip(-10_000) }
-        ctl(R.drawable.ic_forward10, "+10s") { Hub.skip(10_000) }
-        nextBtn = ctl(R.drawable.ic_next, "Próxima") { Hub.next() }
-        ctl(R.drawable.ic_stop, "Parar") { Hub.stopAll(); CaptureService.stop(this) }
-        ctrlActive.addView(btns, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-
-        // a seguir (fila)
-        queueBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        ctrlActive.addView(queueBox, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-
-        syncCard = t("", 13f, Color.parseColor("#67E8F9"), true).apply {
-            setOnClickListener { showMicSync() }
-            gravity = Gravity.CENTER
-            background = Neon.cardBg(this@MainActivity, Color.parseColor("#0C2733"), 20, 0, 0)
-            setPadding(d(16), d(9), d(16), d(9))
+        pequeno(null, "− 10 s", "Voltar 10 segundos") { Hub.skip(-10_000) }
+        pequeno(null, "+ 10 s", "Avançar 10 segundos") { Hub.skip(10_000) }
+        prevBtn = pequeno(R.drawable.ic_prev, "Anterior", "Anterior") { Hub.prev() }
+        c.addView(extraRow, lp(cima = 10))
+        // com mais de um grupo de TVs dá pra parar só o grupo que está na tela
+        pararGrupo = t("", 15f, Neon.redLight, true).apply {
+            gravity = Gravity.CENTER; background = tocavel(raio = 16); minHeight = d(50)
+            setOnClickListener { Hub.stopAll(); CaptureService.stop(this@MainActivity) }
         }
-        ctrlActive.addView(FrameLayout(this).apply {
-            addView(syncCard, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.CENTER_HORIZONTAL))
-        }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = d(18) })
-        c.addView(ctrlActive, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        c.addView(pararGrupo, lp(cima = 10))
+
+        // pedir música (DJ da Festa)
+        c.addView(section("Qual música você quer ouvir?"))
+        val pedir = linha().apply { background = Neon.cardBg(this@MainActivity, Neon.white, 18); setPadding(d(6), d(6), d(6), d(6)) }
+        pedido = EditText(this).apply {
+            hint = "Ex.: toca Evidências"; isSingleLine = true; background = null; typeface = Neon.normal(context); textSize = 16f
+            setTextColor(Neon.bgTop); setHintTextColor(Color.parseColor("#655A86")); setPadding(d(10), 0, d(4), 0)
+            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
+            setOnEditorActionListener { _, _, _ -> pedirMusica(); true }
+        }
+        pedir.addView(pedido, lp(0, d(48), 1f))
+        pedir.addView(Neon.icon(this, R.drawable.ic_mic, Neon.purple, 12) { listenAi() }.apply { contentDescription = "Falar o pedido" }, lp(d(48), d(48)))
+        pedir.addView(t("Pedir", 16f, Color.WHITE, true).apply {
+            gravity = Gravity.CENTER; background = tocavel(Neon.purple, 13); setPadding(d(18), 0, d(18), 0)
+            setOnClickListener { pedirMusica() }
+        }, lp(WRAP_CONTENT, d(48)))
+        c.addView(pedir)
+
+        // outras coisas pra passar
+        c.addView(section("Passar outra coisa na TV"))
+        val defs = listOf(
+            Triple(R.drawable.ic_festa, "Modo festa", 4), Triple(R.drawable.ic_link, "Link do YouTube", 0),
+            Triple(R.drawable.ic_folder, "Vídeos do celular", 1), Triple(R.drawable.ic_cast, "Espelhar tela", 3),
+            Triple(R.drawable.ic_speaker, "Som do celular", 2),
+        )
+        sourceCards = defs.chunked(2).flatMap { par ->
+            val row = linha()
+            c.addView(row, lp(baixo = 10))
+            par.mapIndexed { i, (ic, label, key) ->
+                val card = linha().apply { background = tocavel(); minimumHeight = d(72); setPadding(d(14), d(8), d(10), d(8)); setOnClickListener { selectSource(key) } }
+                card.addView(Neon.icon(this, ic, Neon.lilac, 0), lp(d(26), d(26)))
+                val tx = coluna()
+                tx.addView(t(label, 15f, Neon.white, true))
+                val on = t("", 13f, Neon.greenLight)
+                tx.addView(on)
+                card.addView(tx, lp(0, WRAP_CONTENT, 1f, antes = 12))
+                row.addView(card, lp(0, MATCH_PARENT, 1f, antes = if (i > 0) 10 else 0))
+                key to on
+            }
+        }.toMap()
+
+        // continuar assistindo
+        recentBox = coluna()
+        c.addView(recentBox)
         return scrollPage(c)
     }
 
-    // ================================================================== CONFIGURAÇÕES
+    private fun pedirMusica() {
+        val q = pedido.text.toString().trim()
+        pedido.setText(""); pedido.clearFocus()
+        (getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).hideSoftInputFromWindow(pedido.windowToken, 0)
+        showAi(q)
+    }
+
+    // ------------------------------------------------------------------ o que abre em cada botão
+
+    private fun buildPaineis() {
+        // link
+        linkPanel = coluna()
+        linkPanel.addView(t("Cole um link do YouTube, de um vídeo ou áudio (mp4, mp3, m3u8) ou uma lista de canais (.m3u).", 15f, Neon.soft))
+        linkInput = EditText(this).apply {
+            hint = "https://..."; typeface = Neon.normal(context)
+            setHintTextColor(Neon.soft); setTextColor(Neon.white)
+            inputType = InputType.TYPE_TEXT_VARIATION_URI
+            isSingleLine = true
+            background = Neon.cardBg(this@MainActivity, Neon.bgTop, 16, Neon.stroke, 2)
+            setPadding(d(14), 0, d(14), 0)
+        }
+        val lr = linha()
+        lr.addView(linkInput, lp(0, d(56), 1f))
+        lr.addView(smallButton("Colar") {
+            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            cm.primaryClip?.getItemAt(0)?.coerceToText(this)?.let { linkInput.setText(it) }
+        }, lp(WRAP_CONTENT, d(56), antes = 8))
+        linkPanel.addView(lr, lp(cima = 14, baixo = 12))
+        linkPanel.addView(Neon.bigButton(this, "Passar na TV", R.drawable.ic_play) {
+            val u = linkInput.text.toString().trim()
+            if (!u.startsWith("http")) toast("Cole um link que comece com http")
+            else { Hub.playLink(u); irParaTv() }
+        }, lp())
+        linkPanel.addView(smallButton("Pôr na fila") {
+            val u = linkInput.text.toString().trim()
+            if (!u.startsWith("http")) toast("Cole um link que comece com http")
+            else { Hub.playLink(u, queueIt = true); toast(if (Hub.current != null) "Na fila: vai tocar depois do atual" else "Tocando") }
+        }, lp(cima = 10))
+
+        // arquivos
+        filesPanel = coluna()
+        filesPanel.addView(Neon.bigButton(this, "Escolher vídeos e músicas", R.drawable.ic_folder) { pickMedia() }, lp(cima = 6))
+        trackBox = coluna().apply { setPadding(0, d(12), 0, 0) }
+        filesPanel.addView(trackBox)
+
+        // som do celular (caixinha)
+        boxPanel = coluna()
+        boxPanel.addView(t("Toque o que quiser no celular (qualquer app ou site): o som sai nas TVs, como uma caixinha Bluetooth.", 15f, Neon.soft))
+        boxButton = Neon.bigButton(this, "Ligar som nas TVs", R.drawable.ic_speaker) { toggleCaixinha() }
+        boxButtonText = (boxButton.getChildAt(1) as TextView)
+        boxPanel.addView(boxButton, lp(cima = 14))
+        boxPanel.addView(t("Precisa de Android 10 ou mais novo. Alguns apps bloqueiam a captura do som.", 14f, Neon.soft), lp(cima = 10))
+
+        // espelhar
+        mirrorPanel = coluna()
+        mirrorPanel.addView(t("A tela do celular aparece em todas as TVs do grupo, com o som junto (Android 10 ou mais novo pro som). " +
+            "Bom pra jogos, fotos, apps que não deixam transmitir e apresentações.", 15f, Neon.soft))
+        mirrorButton = Neon.bigButton(this, "Espelhar a tela nas TVs", R.drawable.ic_cast) { toggleMirror() }
+        mirrorPanel.addView(mirrorButton, lp(cima = 14))
+        mirrorPanel.addView(t("Gire o celular que a TV gira junto. Tem um atraso pequeno (uns 0,3 s) pra todas as TVs ficarem juntas.", 14f, Neon.soft), lp(cima = 10))
+
+        // festa
+        partyPanel = coluna()
+        partyBox = coluna()
+        partyPanel.addView(partyBox)
+
+        // onde tocar: Wi-Fi, grupos, TVs e "Transmitir para todas"
+        tvsPanel = coluna()
+        val w = linha()
+        wifiLuz = View(this)
+        w.addView(wifiLuz, lp(d(10), d(10)))
+        wifiText = t("", 14f, Neon.soft).apply { setPadding(d(10), 0, d(8), 0) }
+        w.addView(wifiText, lp(0, WRAP_CONTENT, 1f))
+        w.addView(smallButton("Procurar TVs") {
+            toast("Procurando TVs, Chromecast e Smart TVs no Wi-Fi…")
+            Cast.refresh()
+            refresh()
+        }, lp(WRAP_CONTENT))
+        tvsPanel.addView(w, lp(baixo = 12))
+        tvList = coluna()
+        tvsPanel.addView(tvList)
+        selectedText = t("", 14f, Neon.soft)
+        tvsPanel.addView(selectedText, lp(cima = 2))
+        tvsPanel.addView(Neon.bigButton(this, "Transmitir para todas", R.drawable.ic_play) { transmitAll() }, lp(cima = 12))
+        syncCard = t("", 14f, Neon.greenLight).apply {
+            gravity = Gravity.CENTER; minHeight = d(48)
+            setOnClickListener { showMicSync() }
+        }
+        tvsPanel.addView(syncCard, lp(cima = 6))
+        tvsPanel.addView(section("Grupos de TVs"))
+        tvsPanel.addView(t("Cada grupo toca uma coisa diferente ao mesmo tempo.", 14f, Neon.soft), lp(baixo = 10))
+        groupBar = linha()
+        tvsPanel.addView(android.widget.HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(groupBar) }, lp(baixo = 10))
+        otherGroups = coluna()
+        tvsPanel.addView(otherGroups)
+    }
+
+    private fun abrirOnde() { refresh(); abrirFolha("Onde tocar?", tvsPanel) }
+
+    private fun smallButton(label: String, onClick: () -> Unit) = t(label, 15f, Neon.white, true).apply {
+        gravity = Gravity.CENTER
+        background = tocavel(Neon.cardHi, 16)
+        minHeight = d(52)
+        setPadding(d(14), d(8), d(14), d(8))
+        setOnClickListener { onClick() }
+    }
+
+    /** abre a janela de um dos modos: 0 link, 1 arquivos, 2 som do celular, 3 espelhar, 4 festa */
+    private fun selectSource(k: Int) {
+        val (titulo, painel) = when (k) {
+            0 -> "Link do YouTube" to linkPanel
+            1 -> "Vídeos e músicas do celular" to filesPanel
+            2 -> "Som do celular" to boxPanel
+            3 -> "Espelhar tela" to mirrorPanel
+            4 -> "Modo festa" to partyPanel
+            else -> return
+        }
+        guardaFonte(k)
+        renderParty()
+        abrirFolha(titulo, painel)
+    }
+
+    private fun guardaFonte(k: Int) {
+        source = k
+        getPreferences(MODE_PRIVATE).edit().putInt("source", source).apply()
+    }
+
+    private fun transmitAll() {
+        Hub.groupTvs().forEach { if (!it.enabled) it.setOn(true) }
+        when {
+            Hub.groupTvs().isEmpty() && Cast.devices.none { it.enabled && it.group == Hub.active.group } ->
+                toast("Nenhuma TV nesse grupo. Abra o BeatTV na TV, no mesmo Wi-Fi.")
+            Hub.current != null || Hub.live -> irParaTv()
+            source == 0 && linkInput.text.startsWith("http") -> { Hub.playLink(linkInput.text.toString().trim()); irParaTv() }
+            source == 1 && Hub.tracks.isNotEmpty() -> { Hub.playTrack(0); irParaTv() }
+            source == 1 -> pickMedia()
+            source == 2 -> toggleCaixinha()
+            source == 3 -> toggleMirror()
+            else -> selectSource(4)
+        }
+    }
+
+    // ================================================================== MÚSICAS
+
+    private fun buildMusicas(): View {
+        val c = coluna().apply { setPadding(d(16), d(4), d(16), d(20)) }
+        c.addView(t("Músicas", 26f, Neon.white, true), lp(cima = 4, baixo = 12))
+        filaBox = coluna()
+        libraryBox = coluna().apply { visibility = View.GONE }
+        c.addView(segmentos(listOf("Fila da TV", "Playlists"), 0) { i ->
+            filaBox.visibility = if (i == 0) View.VISIBLE else View.GONE
+            libraryBox.visibility = if (i == 1) View.VISIBLE else View.GONE
+        })
+        filaBox.addView(section("Tocando agora"))
+        agoraBox = coluna()
+        filaBox.addView(agoraBox)
+        queueBox = coluna()
+        filaBox.addView(queueBox)
+        filaBox.addView(Neon.bigButton(this, "Pedir uma música", R.drawable.ic_search) { showAi() }, lp(cima = 14))
+        c.addView(filaBox); c.addView(libraryBox)
+        return scrollPage(c)
+    }
+
+    /** botões lado a lado em que só um fica escolhido */
+    private fun segmentos(nomes: List<String>, escolhido: Int, f: (Int) -> Unit): LinearLayout {
+        val s = linha().apply { background = Neon.cardBg(this@MainActivity, Neon.card, 16); setPadding(d(4), d(4), d(4), d(4)) }
+        fun pinta(i: Int) { for (k in 0 until s.childCount) (s.getChildAt(k) as TextView).apply {
+            background = if (k == i) Neon.cardBg(this@MainActivity, Neon.purple, 12) else null
+            setTextColor(if (k == i) Color.WHITE else Neon.soft); isSelected = k == i
+        } }
+        nomes.forEachIndexed { i, n ->
+            s.addView(t(n, 15f, Neon.soft, true).apply { gravity = Gravity.CENTER; minHeight = d(50); setOnClickListener { pinta(i); f(i) } }, lp(0, WRAP_CONTENT, 1f))
+        }
+        pinta(escolhido)
+        return s
+    }
+
+    // ================================================================== AJUSTES
 
     private fun buildSettings(): View {
-        val c = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(d(16), d(4), d(16), d(24)) }
-        c.addView(t("Configurações", 22f, Neon.white, true).apply { gravity = Gravity.CENTER; setPadding(0, d(6), 0, 0) },
-            LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        val c = coluna().apply { setPadding(d(16), d(4), d(16), d(24)) }
+        c.addView(t("Ajustes", 26f, Neon.white, true), lp(cima = 4))
 
-        c.addView(section("Qualidade da Transmissão"))
-        val qBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = Neon.cardBg(this@MainActivity) }
-        val opts = listOf("Automática" to "", "Alta Qualidade" to "(Full HD)", "Economia de Dados" to "(até 480p)")
-        val radios = mutableListOf<Neon.Radio>()
-        opts.forEachIndexed { i, (a, b) ->
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-                setPadding(d(14), d(14), d(14), d(14))
-                setOnClickListener { Hub.setQuality(i); radios.forEachIndexed { k, r -> r.checked = k == i } }
-            }
-            val r = Neon.Radio(this).apply { checked = Hub.quality == i }
-            radios += r
-            row.addView(r, LinearLayout.LayoutParams(d(24), d(24)))
-            val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(d(16), 0, 0, 0) }
-            col.addView(t(a, 15f)); if (b.isNotEmpty()) col.addView(t(b, 12f, Neon.soft))
-            row.addView(col)
-            qBox.addView(row)
-            if (i < opts.size - 1) qBox.addView(divider())
-        }
-        qualityRadios = radios
-        c.addView(qBox)
+        c.addView(section("Qualidade da imagem").apply { setPadding(0, d(12), 0, d(10)) })
+        c.addView(segmentos(listOf("Automática", "Full HD", "Economia"), Hub.quality) { Hub.setQuality(it) })
+        c.addView(t("Economia usa até 480p e gasta menos internet.", 14f, Neon.soft), lp(cima = 8))
 
-        // estilo da tela de festa na TV
-        c.addView(section("Estilo da festa na TV"))
-        val sBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = Neon.cardBg(this@MainActivity) }
-        val styleRadios = mutableListOf<Neon.Radio>()
-        Party.STYLES.forEachIndexed { i, (key, name, sub) ->
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-                setPadding(d(14), d(14), d(14), d(14))
-                setOnClickListener { Party.setStyle(key); styleRadios.forEachIndexed { k, r -> r.checked = k == i }; partyKey = "" }
-            }
-            val r = Neon.Radio(this).apply { checked = Party.style == key }
-            styleRadios += r
-            row.addView(r, LinearLayout.LayoutParams(d(24), d(24)))
-            val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(d(16), 0, 0, 0) }
-            col.addView(t(name, 15f)); col.addView(t(sub, 12f, Neon.soft))
-            row.addView(col, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-            row.addView(View(this).apply { background = Party.swatch(key, d(10).toFloat()) }, LinearLayout.LayoutParams(d(56), d(32)))
-            sBox.addView(row)
-            if (i < Party.STYLES.size - 1) sBox.addView(divider())
-        }
-        styleRowsRefresh = { styleRadios.forEachIndexed { k, r -> r.checked = Party.STYLES[k].first == Party.style } }
-        c.addView(sBox)
+        // festa e administrador (mudam junto com o que está ligado)
+        ajusteFesta = coluna()
+        c.addView(ajusteFesta)
 
-        c.addView(section("Transmissão"))
+        c.addView(section("Televisões"))
         val prefs = getSharedPreferences("transmiplay", MODE_PRIVATE)
-        c.addView(toggleRow("Sincronização Automática", "Mantém todos no mesmo ponto. Com uma TV só fica desligada sozinha (toca liso)", Hub.autoSync) { Hub.setAutoSync(it) })
-        c.addView(toggleRow("Abrir o BeatTV quando a TV ligar", "A TV já fica pronta pra receber (algumas TVs não deixam)",
-            Hub.bootStart) { Hub.setBootStart(it) })
+        c.addView(toggleRow("Sincronizar sozinho", "Mantém todas no mesmo ponto. Com uma TV só, fica desligado", Hub.autoSync) { Hub.setAutoSync(it) })
+        c.addView(toggleRow("Abrir o BeatTV quando a TV ligar", "Algumas TVs não deixam", Hub.bootStart) { Hub.setBootStart(it) })
+        c.addView(linkRow(R.drawable.ic_mic, "Sincronizar pelo microfone", null) { showMicSync() })
+        c.addView(linkRow(R.drawable.ic_speaker, "Caixas de som Bluetooth das TVs", null) { pickSpeakerTv() })
+        c.addView(linkRow(R.drawable.ic_tv, "Ajustar atraso das TVs", null) { adjustDialog() })
 
-        c.addView(section("Atualizações"))
+        c.addView(section("Aplicativo"))
         c.addView(toggleRow("Atualizar sozinho", "Baixa a versão nova assim que sair", autoUpdate()) {
             prefs.edit().putBoolean("auto_update", it).apply()
         })
-        versionText = t("", 13f, Neon.soft)
-        c.addView(linkRow(R.drawable.ic_update, "Procurar atualização agora", versionText) {
+        versionText = t("", 14f, Neon.soft)
+        c.addView(linkRow(R.drawable.ic_update, "Procurar atualização", versionText) {
             toast("Procurando…"); Updater.check(this, force = true, autoDownload = autoUpdate())
         })
-
-        c.addView(section("Mais"))
-        val more = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = Neon.cardBg(this@MainActivity) }
-        more.addView(linkRow(R.drawable.ic_star, "👑 Administrador da festa", null, card = false) {
-            adminAberto = true; partyKey = ""; selectTab(0); if (source != 4) selectSource(4); renderParty()
-        })
-        more.addView(divider())
-        more.addView(linkRow(R.drawable.ic_wifi, "Sincronizar pelo microfone", null, card = false) { showMicSync() })
-        more.addView(divider())
-        more.addView(linkRow(R.drawable.ic_speaker, "Caixas de som Bluetooth das TVs", null, card = false) { pickSpeakerTv() })
-        more.addView(divider())
-        more.addView(linkRow(R.drawable.ic_tv, "Ajustar atraso das TVs", null, card = false) { adjustDialog() })
-        more.addView(divider())
-        more.addView(linkRow(R.drawable.ic_info, "Sobre o BeatPlay", null, card = false) {
+        c.addView(linkRow(R.drawable.ic_info, "Sobre o BeatPlay", null) {
             info("Sobre o BeatPlay",
                 "Versão ${versionName()}\n\nManda vídeos, músicas, sites e o som do celular para várias TVs ao mesmo tempo, " +
                     "tudo sincronizado. Nas TVs, use o app BeatTV.\n\nFeito por Geanderson Alves.")
         })
-        more.addView(divider())
-        more.addView(linkRow(R.drawable.ic_help, "Ajuda e Suporte", null, card = false) {
+        c.addView(linkRow(R.drawable.ic_help, "Ajuda e suporte", null) {
             info("Ajuda",
                 "• Abra o BeatTV em cada TV, no mesmo Wi-Fi do celular.\n" +
-                    "• As TVs aparecem sozinhas em Início → Televisões encontradas.\n" +
+                    "• As TVs aparecem sozinhas no botão lá em cima, com o nome da TV.\n" +
                     "• Se uma TV ficar adiantada ou atrasada, use Ajustar atraso das TVs.\n" +
-                    "• Os botões de volume do celular mudam o volume das TVs enquanto transmite. O volume e o nome de cada TV ficam no ícone de caixa de som dela.\n" +
+                    "• Os botões de volume do celular mudam o volume das TVs enquanto transmite. O volume e o nome de cada TV ficam em Opções, do lado dela.\n" +
                     "• No controle da TV: OK pausa, ◀ ▶ voltam e avançam 10 s, canal +/− passa pra próxima.\n" +
-                    "• Use \"+ Fila\" pra deixar vídeos e links esperando a vez.\n" +
-                    "• Se a TV não abrir o vídeo de um site, marque \"Encaminhar o vídeo através do telefone\" na Lista de vídeo.\n" +
+                    "• Use \"Pôr na fila\" pra deixar vídeos e links esperando a vez.\n" +
                     "• Redes de convidados costumam bloquear os aparelhos de se verem: use a rede principal.")
         })
-        c.addView(more)
 
-        c.addView(Neon.bigButton(this, "Sair do App", R.drawable.ic_exit) {
+        c.addView(Neon.bigButton(this, "Sair do app", R.drawable.ic_exit) {
             startService(Intent(this, TransmitService::class.java).setAction(TransmitService.ACTION_QUIT))
             finishAffinity()
-        }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = d(22) })
+        }.apply { background = tocavel(Neon.cardHi) }, lp(cima = 22))
         return scrollPage(c)
     }
 
-    private fun divider() = View(this).apply { setBackgroundColor(Neon.stroke) }.also {
-        it.layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, 1).apply { marginStart = d(14); marginEnd = d(14) }
-    }
-
-    private fun toggleRow(title: String, sub: String, on: Boolean, f: (Boolean) -> Unit): View {
-        val r = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            background = Neon.cardBg(this@MainActivity)
-            setPadding(d(14), d(14), d(14), d(14))
-        }
-        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        col.addView(t(title, 15f, Neon.white, true)); col.addView(t(sub, 12f, Neon.soft))
-        r.addView(col, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-        val tg = Neon.Toggle(this, on, f)
-        r.addView(tg, LinearLayout.LayoutParams(d(50), d(28)))
-        r.setOnClickListener { tg.performClick() }
-        r.layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = d(10) }
+    private fun ajusteRow(title: String, sub: CharSequence?, fim: View): LinearLayout {
+        val r = linha().apply { background = tocavel(); setPadding(d(16), d(12), d(14), d(12)); minimumHeight = d(68) }
+        val col = coluna()
+        col.addView(t(title, 16f, Neon.white, true))
+        if (!sub.isNullOrBlank()) col.addView(t(sub, 14f, Neon.soft), lp(cima = 2))
+        r.addView(col, lp(0, WRAP_CONTENT, 1f))
+        r.addView(fim, (fim.layoutParams as? LinearLayout.LayoutParams ?: lp(WRAP_CONTENT)).apply { marginStart = d(12) })
+        r.layoutParams = lp(baixo = 8)
         return r
     }
 
-    private fun linkRow(ic: Int, title: String, sub: TextView?, card: Boolean = true, f: () -> Unit): View {
-        val r = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            if (card) background = Neon.cardBg(this@MainActivity)
-            setPadding(d(12), d(12), d(10), d(12))
-            setOnClickListener { f() }
-        }
-        r.addView(Neon.icon(this, ic, Neon.white, 4), LinearLayout.LayoutParams(d(30), d(30)))
-        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(d(14), 0, 0, 0) }
-        col.addView(t(title, 15f))
+    private fun toggleRow(title: String, sub: String, on: Boolean, f: (Boolean) -> Unit): View {
+        val tg = Neon.Toggle(this, on, f).apply { layoutParams = lp(d(56), d(32)); contentDescription = title }
+        return ajusteRow(title, sub, tg).apply { setOnClickListener { tg.performClick() } }
+    }
+
+    private fun linkRow(ic: Int, title: String, sub: TextView?, f: () -> Unit): View {
+        val r = linha().apply { background = tocavel(); setPadding(d(16), d(10), d(14), d(10)); minimumHeight = d(64); setOnClickListener { f() } }
+        r.addView(Neon.icon(this, ic, Neon.lilac, 0), lp(d(24), d(24)))
+        val col = coluna()
+        col.addView(t(title, 16f, Neon.white, true))
         if (sub != null) col.addView(sub)
-        r.addView(col, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        r.addView(col, lp(0, WRAP_CONTENT, 1f, antes = 14))
         r.addView(t("›", 24f, Neon.soft))
+        r.layoutParams = lp(baixo = 8)
         return r
     }
 
     // ================================================================== atualizar tela
 
     private fun refresh() {
-        if (!::tvList.isInitialized) return
+        if (!::ajusteFesta.isInitialized || !::navItems.isInitialized) return
+        val gTvs = Hub.groupTvs()
+        val ext = extInGroup()
+        val n = Hub.activeTvs
+        val cur = Hub.current
+        val liveHere = Hub.live && Hub.liveGroup == Hub.active.group
+
+        // botão do topo: onde está tocando
+        val ligadas = gTvs.filter { it.enabled }.map { it.name } + ext.filter { it.enabled }.map { it.name }
+        ondeLuz.background = Neon.circle(if (n > 0) Neon.greenLight else Neon.redLight)
+        ondeNome.text = when { n == 1 -> ligadas.firstOrNull() ?: "1 TV"; n > 1 -> "$n TVs"; PhoneSpeaker.enabled -> "Este celular"; else -> "Escolher TV" }
+        (ondeNome.parent as View).contentDescription = "Onde tocar: ${ondeNome.text}"
+
         // Wi-Fi
         val (ok, sub) = wifiStatus()
-        wifiPill.background = Neon.cardBg(this, if (ok) Neon.greenDark else Color.parseColor("#2A0F16"), 18,
-            if (ok) Color.parseColor("#166534") else Color.parseColor("#7F1D1D"), 1)
-        wifiTitle.text = if (ok) "Rede Wi-Fi conectada" else "Sem Wi-Fi"
-        wifiTitle.setTextColor(if (ok) Color.parseColor("#4ADE80") else Color.parseColor("#FCA5A5"))
-        wifiSub.text = sub
-        wifiSub.setTextColor(if (ok) Color.parseColor("#A7B4D6") else Color.parseColor("#F87171"))
-        (wifiPill.getChildAt(0) as ImageView).apply {
-            setImageResource(if (ok) R.drawable.ic_check else R.drawable.ic_close)
-            background = Neon.circle(if (ok) Neon.green else Neon.red)
-        }
+        wifiLuz.background = Neon.circle(if (ok) Neon.greenLight else Neon.redLight)
+        wifiText.text = if (ok) "Wi-Fi conectado\n$sub" else "Sem Wi-Fi\n$sub"
 
         // TVs
         renderGroups()
         tvList.removeAllViews()
-        val gTvs = Hub.groupTvs()
-        if (gTvs.isEmpty()) {
-            tvList.addView(t(if (Hub.tvs.isEmpty()) "Nenhuma TV ainda. Abra o BeatTV na TV, no mesmo Wi-Fi."
-                else "Nenhuma TV com BeatTV nesse grupo. Segure o dedo numa TV pra mudar ela de grupo.", 14f, Neon.soft).apply {
-                background = Neon.cardBg(this@MainActivity); setPadding(d(14), d(16), d(14), d(16))
-            }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = d(8) })
-        }
-        tvList.addView(phoneRow(), 0)
         for (tv in gTvs) tvList.addView(tvRow(tv))
-        for (dv in extInGroup()) tvList.addView(extRow(dv))
+        for (dv in ext) tvList.addView(extRow(dv))
+        if (gTvs.isEmpty()) tvList.addView(t(if (Hub.tvs.isEmpty()) "Nenhuma TV ainda. Abra o BeatTV na TV, no mesmo Wi-Fi."
+            else "Nenhuma TV com BeatTV nesse grupo. Toque em Opções, do lado da TV, pra mudar ela de grupo.", 15f, Neon.soft).apply {
+            background = Neon.cardBg(this@MainActivity, Neon.cardHi); setPadding(d(14), d(14), d(14), d(14))
+        }, lp(baixo = 8))
+        tvList.addView(phoneRow())
         renderOtherGroups()
-        val n = Hub.activeTvs
-        selectedText.text = android.text.SpannableStringBuilder().apply {
-            append(if (n == 1) "1 televisão selecionada" else "$n televisões selecionadas")
-            if (PhoneSpeaker.enabled) append(" + este celular")
-            append("\n")
-            val start = length
-            append(if (n > 0) "Prontas para transmitir!" else "Marque as TVs acima")
-            setSpan(android.text.style.ForegroundColorSpan(Neon.soft), start, length, 0)
-            setSpan(android.text.style.RelativeSizeSpan(0.9f), start, length, 0)
-        }
+        selectedText.text = (if (n == 1) "1 televisão selecionada" else "$n televisões selecionadas") + if (PhoneSpeaker.enabled) " + este celular" else ""
 
         // músicas/vídeos
         trackBox.removeAllViews()
-        if (Hub.tracks.isEmpty()) trackBox.addView(t("Nenhum arquivo ainda.", 13f, Neon.soft))
+        if (Hub.tracks.isEmpty()) trackBox.addView(t("Nenhum arquivo ainda.", 15f, Neon.soft))
         Hub.tracks.forEachIndexed { i, tr ->
-            val isCur = i == Hub.currentIndex && Hub.current != null
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-                background = Neon.cardBg(this@MainActivity, if (isCur) Neon.cardHi else Neon.card, 12, if (isCur) Neon.purple else Neon.stroke, 1)
-                setPadding(d(12), d(8), d(4), d(8))
-                setOnClickListener { Hub.playTrack(i); selectTab(2) }
-            }
-            row.addView(Neon.icon(this, if (isCur) R.drawable.ic_play else R.drawable.ic_music, Neon.lilac, 4),
-                LinearLayout.LayoutParams(d(28), d(28)))
-            row.addView(t(tr.title, 14f).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setPadding(d(10), 0, 0, 0) },
-                LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-            row.addView(Neon.icon(this, R.drawable.ic_close, Neon.soft, 8) { Hub.removeTrack(i) }, LinearLayout.LayoutParams(d(36), d(36)))
-            trackBox.addView(row, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = d(6) })
+            val isCur = i == Hub.currentIndex && cur != null
+            trackBox.addView(miniRow(tr.title, if (isCur) "Tocando agora" else "", if (isCur) R.drawable.ic_play else R.drawable.ic_music,
+                { Hub.playTrack(i); irParaTv() }, { Hub.removeTrack(i) }))
         }
 
-        // caixinha
-        boxButtonText.text = if (Hub.caixinha && !Hub.mirroring) "Desligar som nas TVs" else "Ligar som nas TVs"
-        boxButton.background = if (Hub.caixinha && !Hub.mirroring) Neon.cardBg(this, Neon.red, 26, 0, 0) else Neon.buttonBg(this)
+        // caixinha e espelhar
+        val som = Hub.caixinha && !Hub.mirroring
+        boxButtonText.text = if (som) "Desligar som nas TVs" else "Ligar som nas TVs"
+        boxButton.background = Neon.cardBg(this, if (som) Neon.red else Neon.purple)
         (mirrorButton.getChildAt(1) as TextView).text = if (Hub.mirroring) "Parar de espelhar" else "Espelhar a tela nas TVs"
-        mirrorButton.background = if (Hub.mirroring) Neon.cardBg(this, Neon.red, 26, 0, 0) else Neon.buttonBg(this)
+        mirrorButton.background = Neon.cardBg(this, if (Hub.mirroring) Neon.red else Neon.purple)
+        mapOf(4 to Party.on, 2 to som, 3 to Hub.mirroring).forEach { (k, on) -> sourceCards[k]?.text = if (on) "Ligado" else "" }
+        sourceCards.values.forEach { it.visibility = if (it.text.isEmpty()) View.GONE else View.VISIBLE }
         renderParty()
 
-        // controle
-        val cur = Hub.current
-        val active = cur != null || (Hub.live && Hub.liveGroup == Hub.active.group)
-        ctrlEmpty.visibility = if (active) View.GONE else View.VISIBLE
-        ctrlActive.visibility = if (active) View.VISIBLE else View.GONE
-        tvCountText.text = if (n == 1) "1 TV" else "$n TVs"
-        orbit.tvs = Hub.groupTvs().map { OrbitView.Tv(it.name, it.enabled) } +
-            extInGroup().map { OrbitView.Tv(it.name, it.enabled) } + OrbitView.Tv("Celular", PhoneSpeaker.enabled)
-        val liveHere = Hub.live && Hub.liveGroup == Hub.active.group
-        orbit.playing = Hub.playing || (liveHere && cur == null)
-        orbit.speaker = liveHere && cur == null
-        orbit.seekable = cur != null
-        ctrlTitle.text = if (Hub.groups.size > 1) "Transmissão · ${Hub.active.group}" else "Transmissão Ativa"
-        if (liveHere && cur == null) {
-            nowTitle.text = if (Hub.mirroring) "Tela do celular" else "Som do celular"
-            thumbUrl = null
-            thumb.setImageResource(R.drawable.logo)
-            thumbBadge.text = if (Hub.mirroring) "AO VIVO · espelhando a tela" else "AO VIVO · modo caixinha"
-            syncCard.text = if (Hub.mirroring) "●  Tela do celular nas TVs" else "●  Som do celular tocando nas TVs"
-            orbit.timeText = "AO VIVO"
-        } else if (cur != null) {
-            nowTitle.text = cur.title
-            thumbBadge.text = when {
-                cur.kind == "youtube" -> "YouTube"
-                cur.uri != null -> "Do celular"
-                else -> (cur.mime?.uppercase() ?: "LINK") + if (cur.proxy) " · pelo celular" else ""
-            }
-            val wanted = cur.thumb ?: (if (cur.kind == "youtube") "https://i.ytimg.com/vi/${cur.url}/hqdefault.jpg" else null)
-            if (wanted != thumbUrl) {
-                thumbUrl = wanted
-                thumb.scaleType = ImageView.ScaleType.FIT_CENTER
-                thumb.setImageResource(R.drawable.logo)
-                if (wanted != null) loadThumb(wanted)
-            }
-            syncCard.text = when {
-                !Hub.autoSync -> "●  Sincronização automática desligada"
-                Hub.playersIn(Hub.active.group) < 2 -> "●  Uma TV só: tocando livre, sem correção"
-                else -> "●  Sincronizado em todas as TVs"
-            }
+        // a TV do Início
+        tvView.estilo = Party.style
+        val aoVivo = liveHere && cur == null
+        tvView.apagada = cur == null && !aoVivo
+        tvView.tocando = aoVivo || (cur != null && Hub.playing)
+        tvView.estado = when {
+            aoVivo -> "Ao vivo"
+            cur != null -> if (Hub.playing) "Tocando agora" else "Pausado"
+            n == 0 && !PhoneSpeaker.enabled -> "Nenhuma TV conectada"
+            else -> "Nada tocando"
         }
-        val hasList = cur != null && ((Hub.currentIndex >= 0 && Hub.tracks.size > 1) || Hub.queue.isNotEmpty())
-        prevBtn.visibility = if (hasList) View.VISIBLE else View.GONE
-        nextBtn.visibility = if (hasList) View.VISIBLE else View.GONE
+        tvView.titulo = when {
+            aoVivo -> if (Hub.mirroring) "Tela do celular" else "Som do celular"
+            cur != null -> cur.title
+            n == 0 && !PhoneSpeaker.enabled -> "Abra o BeatTV na TV"
+            else -> "Peça uma música"
+        }
+        val wanted = cur?.let { it.thumb ?: if (it.kind == "youtube") "https://i.ytimg.com/vi/${it.url}/hqdefault.jpg" else null }
+        if (wanted != thumbUrl) {
+            thumbUrl = wanted
+            tvView.capa = null
+            if (wanted != null) loadThumb(wanted)
+        }
+
+        // controles
+        val (pb, pi, pt) = pausaBtn
+        val pausar = cur != null && Hub.playing
+        pi.setImageResource(if (pausar) R.drawable.ic_pause else R.drawable.ic_play)
+        pt.text = if (pausar) "Pausar" else "Tocar"
+        fun ativa(v: View, on: Boolean) { v.isEnabled = on; v.alpha = if (on) 1f else 0.4f }
+        ativa(pb, cur != null || (!aoVivo && Hub.queue.isNotEmpty()))
+        ativa(nextBtn, Hub.hasNext())
+        extraRow.visibility = if (cur != null) View.VISIBLE else View.GONE
+        prevBtn.visibility = if (cur != null && ((Hub.currentIndex >= 0 && Hub.tracks.size > 1) || Hub.queue.isNotEmpty())) View.VISIBLE else View.GONE
+        pararGrupo.visibility = if (Hub.groups.size > 1 && (cur != null || aoVivo)) View.VISIBLE else View.GONE
+        pararGrupo.text = "Parar só o grupo ${Hub.active.group}"
+        syncCard.visibility = if (cur != null || aoVivo) View.VISIBLE else View.GONE
+        syncCard.text = when {
+            aoVivo -> if (Hub.mirroring) "Tela do celular nas TVs" else "Som do celular tocando nas TVs"
+            !Hub.autoSync -> "Sincronização automática desligada"
+            Hub.playersIn(Hub.active.group) < 2 -> "Uma TV só: tocando livre, sem correção"
+            else -> "Sincronizado em todas as TVs"
+        }
+
         renderQueue()
         renderRecents()
         renderLibrary()
 
-        if (::versionText.isInitialized) versionText.text = "Você está na versão ${versionName()}"
-        Hub.lastError?.let { toast(it); Hub.lastError = null }
+        versionText.text = "Você está na versão ${versionName()}"
+        Hub.lastError?.let {
+            Hub.lastError = null
+            if (it.startsWith("Porta ocupada") && Updater.teste(this)) info("Feche o outro BeatPlay",
+                "O BeatPlay de sempre ainda está aberto e só um pode mandar pras TVs. Feche ele em Configurações → Sair do App, feche este também e abra este de novo.")
+            else toast(it)
+        }
         speakerDlg?.let { if (it.isOpen) it.render() }
         // aviso de caixa de som quando a janela está fechada
         Hub.tvs.firstOrNull { it.btMsg.isNotBlank() && it.btMsg != lastBtMsg }?.let {
@@ -947,75 +858,62 @@ class MainActivity : Activity() {
         updateProgress()
     }
 
-    /** "Este celular": toca junto na caixa Bluetooth ligada no celular */
-    private fun phoneRow(): View {
-        val r = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            background = Neon.cardBg(this@MainActivity, if (PhoneSpeaker.enabled) Neon.cardHi else Neon.card, 18,
-                if (PhoneSpeaker.enabled) Neon.purple else Neon.stroke, 1)
-            setPadding(d(10), d(10), d(14), d(10))
-        }
-        val badge = FrameLayout(this).apply {
-            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(Color.parseColor("#22D3EE"), Color.parseColor("#0891B2"))).apply { cornerRadius = d(8).toFloat() }
-        }
-        badge.addView(Neon.icon(this, R.drawable.ic_speaker, Color.WHITE, 8), FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
-        r.addView(badge, LinearLayout.LayoutParams(d(64), d(42)))
-        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(d(14), 0, d(6), 0) }
-        col.addView(t("Este celular", 16f, Neon.white, true))
-        val out = PhoneSpeaker.outputName()
-        val sub = when {
-            !PhoneSpeaker.enabled -> "Toque pra sair o som aqui também, junto com as TVs"
-            PhoneSpeaker.lastNote.isNotBlank() && Hub.current?.kind == "youtube" -> PhoneSpeaker.lastNote
-            out != null -> "caixa: $out"
-            else -> "alto-falante do celular"
-        }
-        col.addView(t(sub, 12f, if (PhoneSpeaker.enabled) Color.parseColor("#67E8F9") else Neon.soft).apply {
-            maxLines = 2; ellipsize = TextUtils.TruncateAt.END
+    /** linha de um aparelho em "Onde tocar?": tocar liga ou desliga */
+    private fun aparelho(ic: Int, nome: String, sub: CharSequence, on: Boolean, opcoes: Pair<String, () -> Unit>?, f: (Boolean) -> Unit): LinearLayout {
+        val r = linha().apply { background = tocavel(Neon.cardHi); setPadding(d(14), d(10), d(14), d(10)); minimumHeight = d(72) }
+        r.addView(Neon.icon(this, ic, if (on) Neon.greenLight else Neon.soft, 0), lp(d(28), d(28)))
+        val col = coluna()
+        col.addView(t(nome, 16f, Neon.white, true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
+        col.addView(t(sub, 14f, if (on) Neon.greenLight else Neon.soft).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END })
+        r.addView(col, lp(0, WRAP_CONTENT, 1f, antes = 14))
+        if (opcoes != null) r.addView(t(opcoes.first, 14f, Neon.lilac, true).apply {
+            gravity = Gravity.CENTER; minHeight = d(48); setPadding(d(10), 0, d(12), 0); setOnClickListener { opcoes.second() }
         })
-        r.addView(col, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-        r.addView(Neon.icon(this, R.drawable.ic_settings, Neon.purple, 9) {
-            try { startActivity(Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)) } catch (_: Exception) {}
-        }.apply { contentDescription = "Bluetooth do celular" }, LinearLayout.LayoutParams(d(42), d(42)).apply { marginEnd = d(6) })
-        r.addView(Neon.Toggle(this, PhoneSpeaker.enabled) { PhoneSpeaker.setEnabled(it) }, LinearLayout.LayoutParams(d(46), d(26)))
-        r.layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = d(8) }
+        val tg = Neon.Toggle(this, on, f).apply { contentDescription = nome }
+        r.addView(tg, lp(d(56), d(32)))
+        r.setOnClickListener { tg.performClick() }
+        r.layoutParams = lp(baixo = 8)
         return r
     }
 
-    private fun tvRow(tv: Hub.TvConn): View {
-        val r = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            background = Neon.cardBg(this@MainActivity, Neon.card, 18, 0, 0)
-            setPadding(d(10), d(10), d(14), d(10))
+    /** "Este celular": toca junto na caixa Bluetooth ligada no celular */
+    private fun phoneRow(): View {
+        val out = PhoneSpeaker.outputName()
+        val sub = when {
+            !PhoneSpeaker.enabled -> "Sai o som aqui também"
+            PhoneSpeaker.lastNote.isNotBlank() && Hub.current?.kind == "youtube" -> PhoneSpeaker.lastNote
+            out != null -> "Caixa: $out"
+            else -> "Alto-falante do celular"
         }
-        val screen = FrameLayout(this).apply {
-            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(Color.parseColor("#06B6D4"), Color.parseColor("#2563EB"))).apply { cornerRadius = d(8).toFloat() }
-        }
-        screen.addView(Neon.icon(this, R.drawable.ic_tv, Color.WHITE, 8), FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
-        r.addView(screen, LinearLayout.LayoutParams(d(64), d(42)))
-        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(d(14), 0, 0, 0) }
-        col.addView(t(tv.name, 16f, Neon.white, true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
-        val adj = if (tv.adj == 0) "" else " · ajuste ${if (tv.adj > 0) "+" else ""}${tv.adj} ms"
-        val st = android.text.SpannableStringBuilder("● ").apply {
-            setSpan(android.text.style.ForegroundColorSpan(if (tv.enabled) Neon.green else Neon.soft), 0, 1, 0)
-            append(if (tv.enabled) "Conectada$adj" else "Fora desta transmissão")
-            if (tv.muted) append(" · sem som") else if (tv.vol < 100) append(" · volume ${tv.vol}%")
-            tv.btState?.optJSONArray("connected")?.optJSONObject(0)?.optString("name")?.let { append(" · caixa: $it") }
-        }
-        col.addView(t(st, 12f, if (tv.enabled) Color.parseColor("#67E8F9") else Neon.soft))
-        r.addView(col, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-        // caixa de som Bluetooth dessa TV
-        val btName = tv.btState?.optJSONArray("connected")?.optJSONObject(0)?.optString("name")
-        r.addView(Neon.icon(this, R.drawable.ic_speaker, if (btName != null) Color.parseColor("#06B6D4") else Neon.purple, 9) {
-            openSpeaker(tv)
-        }.apply { contentDescription = "Caixa de som da ${tv.name}" }, LinearLayout.LayoutParams(d(42), d(42)).apply { marginEnd = d(6) })
-        r.addView(Neon.Check(this, tv.enabled) { tv.setOn(it) }, LinearLayout.LayoutParams(d(30), d(30)))
-        r.setOnClickListener { adjustDialog(tv) }
-        r.setOnLongClickListener { pickGroup(tv.name, tv.group) { Hub.moveTv(tv, it) }; true }
-        r.layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = d(8) }
-        return r
+        return aparelho(R.drawable.ic_speaker, "Este celular", sub, PhoneSpeaker.enabled, "Bluetooth" to {
+            try { startActivity(Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)) } catch (_: Exception) {}
+        }) { PhoneSpeaker.setEnabled(it) }
     }
+
+    private fun tvRow(tv: Hub.TvConn): View {
+        val sub = buildString {
+            append(if (tv.enabled) "Conectada" else "Desligada desta transmissão")
+            if (tv.adj != 0) append(", ajuste ${if (tv.adj > 0) "+" else ""}${tv.adj} ms")
+            if (tv.muted) append(", sem som") else if (tv.vol < 100) append(", volume ${tv.vol}%")
+            tv.btState?.optJSONArray("connected")?.optJSONObject(0)?.optString("name")?.let { append(", caixa: $it") }
+        }
+        return aparelho(R.drawable.ic_tv, tv.name, sub, tv.enabled, "Opções" to { opcoesTv(tv) }) { tv.setOn(it) }.apply {
+            setOnLongClickListener { pickGroup(tv.name, tv.group) { Hub.moveTv(tv, it) }; true }
+        }
+    }
+
+    private fun opcoesTv(tv: Hub.TvConn) {
+        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert).setTitle(tv.name)
+            .setItems(arrayOf("Volume, nome e caixa de som", "Ajustar atraso", "Mudar de grupo")) { _, i ->
+                when (i) { 0 -> openSpeaker(tv); 1 -> adjustDialog(tv); else -> pickGroup(tv.name, tv.group) { Hub.moveTv(tv, it) } }
+            }.setNegativeButton("Fechar", null).show()
+    }
+
+    private fun extRow(dv: Cast.Device): View =
+        aparelho(R.drawable.ic_cast, dv.name, dv.label + if (dv.enabled && dv.status.isNotBlank()) ", ${dv.status}" else "", dv.enabled,
+            "Grupo" to { pickGroup(dv.name, dv.group) { dv.setGroup(it) } }) { dv.setEnabled(it) }.apply {
+            setOnLongClickListener { pickGroup(dv.name, dv.group) { dv.setGroup(it) }; true }
+        }
 
     // ================================================================== grupos, Chromecast/Smart TV e festa
 
@@ -1023,6 +921,7 @@ class MainActivity : Activity() {
 
     private fun chip(label: String, on: Boolean, onTap: () -> Unit) = t(label, 14f, if (on) Color.WHITE else Neon.white, true).apply {
         background = if (on) Neon.buttonBg(this@MainActivity, 18) else Neon.cardBg(this@MainActivity, Neon.card, 18, Neon.stroke, 1)
+        gravity = Gravity.CENTER; minHeight = d(48)
         setPadding(d(16), d(8), d(16), d(8))
         setOnClickListener { onTap() }
     }
@@ -1032,7 +931,7 @@ class MainActivity : Activity() {
         val gs = Hub.groups
         for (g in gs) {
             val n = Hub.tvs.count { it.group == g } + Cast.devices.count { it.group == g && it.enabled }
-            groupBar.addView(chip("$g · $n", g == Hub.active.group) { Hub.selectGroup(g) }.apply {
+            groupBar.addView(chip("$g ($n)", g == Hub.active.group) { Hub.selectGroup(g) }.apply {
                 setOnLongClickListener {
                     if (gs.size > 1) AlertDialog.Builder(this@MainActivity, android.R.style.Theme_DeviceDefault_Dialog_Alert)
                         .setTitle("Apagar o grupo \"$g\"?")
@@ -1080,39 +979,8 @@ class MainActivity : Activity() {
                 s.current != null -> (if (s.playing) "tocando " else "pausado: ") + s.current!!.title
                 else -> "parado"
             }
-            otherGroups.addView(miniRow("Grupo $g · $n ${if (n == 1) "TV" else "TVs"}", what, R.drawable.ic_tv, { Hub.selectGroup(g) }, null))
+            otherGroups.addView(miniRow("Grupo $g, $n ${if (n == 1) "TV" else "TVs"}", what, R.drawable.ic_tv, { Hub.selectGroup(g) }, null))
         }
-    }
-
-    private fun extRow(dv: Cast.Device): View {
-        val r = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            background = Neon.cardBg(this@MainActivity, Neon.card, 18, 0, 0)
-            setPadding(d(10), d(10), d(14), d(10))
-        }
-        val screen = FrameLayout(this).apply {
-            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(Color.parseColor("#94A3B8"), Color.parseColor("#475569"))).apply { cornerRadius = d(8).toFloat() }
-        }
-        screen.addView(Neon.icon(this, R.drawable.ic_cast, Color.WHITE, 8), FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
-        r.addView(screen, LinearLayout.LayoutParams(d(64), d(42)))
-        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(d(14), 0, 0, 0) }
-        col.addView(t(dv.name, 16f, Neon.white, true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
-        col.addView(t(dv.label + if (dv.enabled && dv.status.isNotBlank()) " · ${dv.status}" else " · toque pra usar", 12f,
-            if (dv.enabled) Color.parseColor("#67E8F9") else Neon.soft).apply { maxLines = 2 })
-        r.addView(col, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-        r.addView(Neon.Check(this, dv.enabled) { dv.setEnabled(it) }, LinearLayout.LayoutParams(d(30), d(30)))
-        r.setOnClickListener { dv.setEnabled(!dv.enabled) }
-        r.setOnLongClickListener { pickGroup(dv.name, dv.group) { dv.setGroup(it) }; true }
-        r.layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = d(8) }
-        return r
-    }
-
-    private fun qr(text: String, size: Int): android.graphics.Bitmap {
-        val m = com.google.zxing.qrcode.QRCodeWriter().encode(text, com.google.zxing.BarcodeFormat.QR_CODE, size, size,
-            mapOf(com.google.zxing.EncodeHintType.MARGIN to 1))
-        val px = IntArray(size * size) { if (m[it % size, it / size]) Color.parseColor("#0F172A") else Color.WHITE }
-        return android.graphics.Bitmap.createBitmap(px, size, size, android.graphics.Bitmap.Config.ARGB_8888)
     }
 
     /** Wi-Fi da festa por rede: salva nome e senha pra rede em que o celular está agora (pelo IP) */
@@ -1126,7 +994,7 @@ class MainActivity : Activity() {
                 ?.trim('"')?.takeIf { it.isNotBlank() && it != "<unknown ssid>" }
         } catch (_: Exception) { null }
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(d(20), d(4), d(20), 0) }
-        box.addView(t("Rede de agora: IP $net.x", 13f, Neon.purple, true))
+        box.addView(t("Rede de agora: IP $net.x", 13f, Neon.lilac, true))
         box.addView(t("Nome da rede", 13f, Neon.soft).apply { setPadding(0, d(10), 0, 0) })
         val name = EditText(this).apply { setText(cur?.optString("ssid")?.ifBlank { null } ?: now ?: ""); isSingleLine = true; hint = "Ex.: Casa do Gean 5G" }
         box.addView(name)
@@ -1143,7 +1011,7 @@ class MainActivity : Activity() {
             if (others.isNotEmpty()) append("\n\nOutras redes salvas: " + others.joinToString { "${it.second} (IP ${it.first}.x)" })
         }, 12f, Neon.soft).apply { setPadding(0, d(10), 0, 0) })
         AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle("📶 Wi-Fi da festa")
+            .setTitle("Wi-Fi da festa")
             .setView(box)
             .setPositiveButton("Salvar") { _, _ ->
                 Party.saveWifi(name.text.toString().trim(), pass.text.toString())
@@ -1154,8 +1022,6 @@ class MainActivity : Activity() {
             .show()
     }
 
-    private var adminAberto = false
-
     /** 🔊 volume de todas as TVs ligadas: barra, − / +, e sem som */
     private fun volumeDialog() {
         val ligadas = Hub.tvs.filter { it.enabled }
@@ -1163,19 +1029,19 @@ class MainActivity : Activity() {
         var vol = ligadas.map { it.vol }.average().toInt()
         var mudo = ligadas.all { it.muted }
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(d(22), d(10), d(22), d(4)) }
-        val num = t("$vol%", 34f, Color.parseColor("#34D399"), true).apply { gravity = Gravity.CENTER }
+        val num = t("$vol%", 34f, Neon.greenLight, true).apply { gravity = Gravity.CENTER }
         box.addView(num, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         box.addView(t(if (ligadas.size == 1) ligadas[0].name else "${ligadas.size} TVs juntas", 13f, Neon.soft).apply { gravity = Gravity.CENTER },
             LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         val barra = SeekBar(this).apply {
             max = 100; progress = vol
-            progressTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#34D399"))
+            progressTintList = android.content.res.ColorStateList.valueOf(Neon.greenLight)
             thumbTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
         }
         fun aplica(v: Int, m: Boolean = mudo) {
             vol = v.coerceIn(0, 100); mudo = m
             Hub.tvs.forEach { if (it.enabled) it.setVol(vol, mudo) }
-            num.text = if (mudo) "🔇 sem som" else "$vol%"
+            num.text = if (mudo) "Sem som" else "$vol%"
             if (barra.progress != vol) barra.progress = vol
         }
         barra.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
@@ -1186,16 +1052,16 @@ class MainActivity : Activity() {
         box.addView(barra, LinearLayout.LayoutParams(MATCH_PARENT, d(48)).apply { topMargin = d(10) })
         val bts = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         fun bt(label: String, cor: Int, f: () -> Unit) = t(label, 18f, Color.WHITE, true).apply {
-            gravity = Gravity.CENTER; background = Neon.neonBg(this@MainActivity, cor, 16, true)
+            gravity = Gravity.CENTER; background = tocavel(cor, 16)
             setPadding(0, d(12), 0, d(12)); setOnClickListener { f() }
         }
-        bts.addView(bt("−", Color.parseColor("#60A5FA")) { aplica(vol - 10, false) }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-        bts.addView(bt("🔇", Color.parseColor("#F43F5E")) { aplica(vol, !mudo) }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { marginStart = d(8); marginEnd = d(8) })
-        bts.addView(bt("+", Color.parseColor("#34D399")) { aplica(vol + 10, false) }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        bts.addView(bt("−", Neon.cardHi) { aplica(vol - 10, false) }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        bts.addView(bt("Mudo", Neon.red) { aplica(vol, !mudo) }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { marginStart = d(8); marginEnd = d(8) })
+        bts.addView(bt("+", Neon.cardHi) { aplica(vol + 10, false) }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
         box.addView(bts, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = d(12) })
-        if (mudo) num.text = "🔇 sem som"
+        if (mudo) num.text = "Sem som"
         AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle("🔊 Volume das TVs").setView(box).setPositiveButton("Pronto", null).show()
+            .setTitle("Volume das TVs").setView(box).setPositiveButton("Pronto", null).show()
     }
 
     /** o dono coloca a própria senha do administrador */
@@ -1209,7 +1075,7 @@ class MainActivity : Activity() {
         }
         val box = FrameLayout(this).apply { setPadding(d(20), d(8), d(20), 0); addView(campo) }
         AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle("🔢 Senha do administrador")
+            .setTitle("Senha do administrador")
             .setMessage("Coloque a senha que você quer usar na página da festa (botão \"Administrador\").")
             .setView(box)
             .setPositiveButton("Salvar") { _, _ ->
@@ -1219,176 +1085,120 @@ class MainActivity : Activity() {
             .setNegativeButton("Cancelar", null).show()
     }
 
+    /** nome do estilo sem o desenhinho da frente */
+    private fun nomeEstilo(n: String) = n.trimStart { !it.isLetter() }
+
+    /** janela do Modo festa + a parte da festa nos Ajustes */
     private fun renderParty() {
-        if (!::partyBox.isInitialized) return
+        if (!::partyBox.isInitialized || !::ajusteFesta.isInitialized) return
         val url = Party.url()
-        val key = "${Party.on}|$url|${Party.added}|${Party.group}|${Party.style}|${Party.autoDj}|${Party.limit}|${Party.pin}|${Party.limitOn}|${Party.adminOn}|$adminAberto|${Hub.tvLock}"
+        val key = "${Party.on}|$url|${Party.added}|${Party.group}|${Party.style}|${Party.autoDj}|${Party.limit}|${Party.pin}|${Party.limitOn}|${Party.adminOn}|${Party.wifiHere()?.optString("ssid")}|${Hub.tvLock}"
         if (key == partyKey) return
         partyKey = key
         partyBox.removeAllViews()
-        partyBox.addView(t("Os amigos (no mesmo Wi-Fi) leem o QR code que aparece na TV e põem músicas e vídeos na fila, pelo celular deles. Não precisam instalar nada.", 13f, Neon.soft),
-            LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        partyBox.addView(t("Os amigos (no mesmo Wi-Fi) leem o QR code que aparece na TV e põem músicas e vídeos na fila, pelo celular deles. Não precisam instalar nada.", 15f, Neon.soft), lp())
         if (Party.on && url != null) {
-            // o QR code fica só na TV; aqui só o link pequeno, pra copiar se quiser
-            partyBox.addView(t("📺 QR code na tela da TV  ·  $url", 12f, Neon.lilac).apply {
-                gravity = Gravity.CENTER; setPadding(0, d(10), 0, 0)
-                setOnClickListener {
-                    (getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("festa", url))
-                    toast("Link copiado")
-                }
-            }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-            partyBox.addView(t("Tocando no grupo ${Party.group}" + if (Party.added > 0) " · ${Party.added} pedidos" else "", 12f, Neon.soft).apply {
-                gravity = Gravity.CENTER; setPadding(0, d(4), 0, 0)
-            }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-            partyBox.addView(t("Estilo na TV", 13f, Neon.white, true).apply { setPadding(0, d(12), 0, d(6)) },
-                LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-            val chips = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            Party.STYLES.forEachIndexed { i, (key, name, _) ->
-                chips.addView(LinearLayout(this).apply {
-                    orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
-                    setPadding(d(4), d(4), d(4), d(6))
-                    background = if (Party.style == key) Neon.cardBg(this@MainActivity, Neon.cardHi, 14, Neon.purple, 2)
-                        else Neon.cardBg(this@MainActivity, Neon.card, 14, Neon.stroke, 1)
-                    addView(View(this@MainActivity).apply { background = Party.swatch(key, d(10).toFloat()) },
-                        LinearLayout.LayoutParams(MATCH_PARENT, d(40)))
-                    addView(t(name, 11f, Neon.white, Party.style == key).apply { gravity = Gravity.CENTER; maxLines = 1; setPadding(0, d(4), 0, 0) },
-                        LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-                    setOnClickListener { Party.setStyle(key); partyKey = ""; styleRowsRefresh?.invoke(); renderParty() }
-                }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { if (i > 0) marginStart = d(6) })
-            }
-            partyBox.addView(chips, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            partyBox.addView(t("Festa ligada no grupo ${Party.group}" + if (Party.added > 0) ", ${Party.added} pedidos" else "", 15f, Neon.greenLight, true), lp(cima = 12))
+            partyBox.addView(t(url, 14f, Neon.lilac), lp(cima = 2))
+            val row = linha()
             row.addView(smallButton("Copiar link") {
                 (getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("festa", url))
                 toast("Link copiado")
-            }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+            }, lp(0, WRAP_CONTENT, 1f))
             row.addView(smallButton("Compartilhar") {
                 startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
                     .putExtra(Intent.EXTRA_TEXT, "Põe sua música na festa: $url"), "Mandar o link"))
-            }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { marginStart = d(8) })
-            partyBox.addView(row, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = d(12) })
-
-            // ajustes da festa
-            fun setting(title: String, sub: String, value: String, onTap: () -> Unit) {
-                val r = LinearLayout(this).apply {
-                    orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-                    background = Neon.cardBg(this@MainActivity, Neon.card, 14, Neon.stroke, 1)
-                    setPadding(d(14), d(10), d(14), d(10)); setOnClickListener { onTap() }
-                }
-                val c = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-                c.addView(t(title, 14f, Neon.white, true)); c.addView(t(sub, 12f, Neon.soft))
-                r.addView(c, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-                r.addView(t(value, 15f, Neon.purple, true).apply { setPadding(d(10), 0, 0, 0) })
-                partyBox.addView(r, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = d(8) })
-            }
-            partyBox.addView(t("Ajustes da festa", 13f, Neon.white, true).apply { setPadding(0, d(14), 0, 0) },
-                LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-            setting("🎧 DJ automático", "Quando a fila acaba, escolhe a próxima sozinho", if (Party.autoDj) "Ligado" else "Desligado") {
-                Party.autoDj = !Party.autoDj; partyKey = ""; renderParty()
-            }
-            adminBloco()
+            }, lp(0, WRAP_CONTENT, 1f, antes = 10))
+            partyBox.addView(row, lp(cima = 12))
             partyBox.addView(Neon.bigButton(this, "Encerrar a festa", R.drawable.ic_close) { Party.setOn(false) }.apply {
-                background = Neon.cardBg(this@MainActivity, Neon.red, 26, 0, 0)
-            }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = d(12) })
+                background = tocavel(Neon.red)
+            }, lp(cima = 10))
         } else {
-            if (url == null) partyBox.addView(t("Conecte no Wi-Fi primeiro.", 13f, Neon.red), LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = d(8) })
-            partyBox.addView(Neon.bigButton(this, "Começar a festa", R.drawable.ic_star) { Party.setOn(true) },
-                LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = d(12) })
-            // o administrador já dá pra configurar antes de começar a festa
-            adminBloco()
+            if (url == null) partyBox.addView(t("Conecte no Wi-Fi primeiro.", 15f, Neon.redLight), lp(cima = 10))
+            partyBox.addView(Neon.bigButton(this, "Começar a festa", R.drawable.ic_festa) { Party.setOn(true) }, lp(cima = 12))
         }
-    }
+        partyBox.addView(section("Estilo na TV"))
+        Party.STYLES.chunked(2).forEach { par ->
+            val row = linha()
+            par.forEachIndexed { i, (k, nome, _) ->
+                val on = Party.style == k
+                val b = coluna().apply { isClickable = true; isSelected = on; setOnClickListener { Party.setStyle(k); renderParty() } }
+                b.addView(View(this).apply { background = Cenas.Quadro(this@MainActivity, k, on) }, lp(h = d(94)))
+                b.addView(t(nomeEstilo(nome), 14f, if (on) Neon.greenLight else Neon.white, true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }, lp(cima = 6))
+                row.addView(b, lp(0, WRAP_CONTENT, 1f, antes = if (i > 0) 12 else 0))
+            }
+            partyBox.addView(row, lp(baixo = 14))
+        }
+        partyBox.addView(linkRow(R.drawable.ic_settings, "Senha, limite e Wi-Fi da festa", null) { folha?.dismiss(); selectTab(3) }.apply { background = tocavel(Neon.cardHi) })
 
-    private fun partySetting(title: String, sub: String, value: String, onTap: () -> Unit) {
-        val r = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            background = Neon.cardBg(this@MainActivity, Neon.card, 14, Neon.stroke, 1)
-            setPadding(d(14), d(10), d(14), d(10)); setOnClickListener { onTap() }
+        // ---- nos Ajustes
+        val a = ajusteFesta
+        a.removeAllViews()
+        a.addView(section("Festa"))
+        a.addView(linkRow(R.drawable.ic_festa, "Modo festa e estilo na TV", t(if (Party.on) "Ligado, ${nomeEstilo(Party.STYLES.firstOrNull { it.first == Party.style }?.second ?: "")}" else "Desligado", 14f, Neon.soft)) { selectSource(4) })
+        a.addView(toggleRow("DJ automático", "Quando a fila acaba, escolhe a próxima sozinho", Party.autoDj) { Party.autoDj = it })
+        a.addView(section("Administrador"))
+        a.addView(toggleRow("Senha do administrador", "Na página da festa, quem tem a senha pula, pausa, tira músicas e não tem limite", Party.adminOn) { Party.adminOn = it })
+        if (Party.adminOn) a.addView(linkRow(R.drawable.ic_star, "Minha senha", t("De 4 a 8 números", 14f, Neon.soft)) { senhaAdminDialog() })
+        a.addView(toggleRow("Limite de músicas", if (Party.limitOn) "Pra ninguém tomar conta da fila" else "Cada um põe quantas quiser", Party.limitOn) { Party.limitOn = it })
+        if (Party.limitOn) {
+            val conta = linha()
+            fun bt(s: String, fala: String, v: Int) = t(s, 22f, Neon.white, true).apply {
+                gravity = Gravity.CENTER; background = tocavel(Neon.cardHi, 14); contentDescription = fala
+                setOnClickListener { Party.limit = (Party.limit + v).coerceIn(1, 20) }
+            }
+            conta.addView(bt("−", "Diminuir", -1), lp(d(48), d(48)))
+            conta.addView(t("${Party.limit}", 20f, Neon.white, true).apply { gravity = Gravity.CENTER }, lp(d(44)))
+            conta.addView(bt("+", "Aumentar", 1), lp(d(48), d(48)))
+            a.addView(ajusteRow("Músicas por pessoa", null, conta))
         }
-        val c = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        c.addView(t(title, 14f, Neon.white, true)); c.addView(t(sub, 12f, Neon.soft))
-        r.addView(c, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-        r.addView(t(value, 15f, Neon.purple, true).apply { setPadding(d(10), 0, 0, 0) })
-        partyBox.addView(r, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = d(8) })
+        a.addView(linkRow(R.drawable.ic_wifi, "Wi-Fi da festa", t(Party.wifiHere()?.optString("ssid")?.ifBlank { null } ?: "QR na TV que conecta o convidado", 14f, Neon.soft)) { netWifiDialog() })
+        a.addView(toggleRow("Travar as TVs", "Ninguém mexe no BeatTV pelo controle nem pelo toque. Destravar: aqui ou ⬆⬆⬇⬇⬅➡⬅➡ no controle", Hub.tvLock) { Hub.setTvLock(it) })
     }
-
-    /** 👑 ADMINISTRADOR: senha própria, limite de músicas, Wi-Fi e travar as TVs */
-    private fun adminBloco() {
-        // ===== 👑 ADMINISTRADOR: tudo que é privado fica aqui dentro
-        val adm = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            background = Neon.neonBg(this@MainActivity, Color.parseColor("#FBBF24"), 14, adminAberto)
-            setPadding(d(14), d(12), d(14), d(12))
-            setOnClickListener { adminAberto = !adminAberto; partyKey = ""; renderParty() }
-        }
-        val ac = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        ac.addView(t("👑 Administrador", 15f, Neon.white, true))
-        ac.addView(t("Senha, limite de músicas, Wi-Fi e travar as TVs", 12f, Neon.soft))
-        adm.addView(ac, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-        adm.addView(t(if (adminAberto) "▲" else "▼", 15f, Color.parseColor("#FBBF24"), true))
-        partyBox.addView(adm, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = d(10) })
-        if (adminAberto) {
-            partySetting("🔐 Senha do administrador", if (Party.adminOn) "Ligada: na página da festa, \"Administrador\" + senha pula, pausa, tira músicas e não tem limite"
-                else "Desligada: ninguém vira administrador pela página", if (Party.adminOn) "Ligada" else "Desligada") {
-                Party.adminOn = !Party.adminOn; partyKey = ""; renderParty()
-            }
-            if (Party.adminOn) partySetting("🔢 Minha senha", "Toque pra colocar a sua própria senha (4 a 8 números)", Party.pin) { senhaAdminDialog() }
-            partySetting("🙋 Limite de músicas por pessoa", if (Party.limitOn) "Ligado: cada pessoa só pode ter ${Party.limit} na fila ao mesmo tempo"
-                else "Desligado: cada um põe quantas quiser", if (Party.limitOn) "Ligado" else "Desligado") {
-                Party.limitOn = !Party.limitOn; partyKey = ""; renderParty()
-            }
-            if (Party.limitOn) partySetting("🎵 Quantas por pessoa", "Quantas músicas cada um pode ter na fila", "${Party.limit}") {
-                val opts = arrayOf("1", "2", "3", "4", "5", "10", "15", "20")
-                AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                    .setTitle("Músicas por pessoa na fila")
-                    .setItems(opts) { _, i -> Party.limit = opts[i].toInt(); partyKey = ""; renderParty() }
-                    .show()
-            }
-            partySetting("📶 Wi-Fi da festa", "QR na TV que conecta o convidado no Wi-Fi. Cada rede tem o seu: troca sozinho conforme a rede do celular",
-                Party.wifiHere()?.optString("ssid")?.ifBlank { null } ?: "Configurar") { netWifiDialog() }
-            partySetting("📺 Travar as TVs", "Ninguém mexe no BeatTV pelo controle nem pelo toque. Destravar: aqui ou ⬆⬆⬇⬇⬅➡⬅➡ no controle",
-                if (Hub.tvLock) "Travadas" else "Livres") {
-                Hub.setTvLock(!Hub.tvLock); partyKey = ""; renderParty()
-            }
-        }    }
 
     // ================================================================== fila, recentes e canais
 
-    private fun miniRow(title: String, sub: String, ic: Int, onTap: () -> Unit, onClose: (() -> Unit)?): View {
-        val row = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            background = Neon.cardBg(this@MainActivity, Neon.card, 14, Neon.stroke, 1)
-            setPadding(d(12), d(8), d(4), d(8))
-            setOnClickListener { onTap() }
-        }
-        row.addView(Neon.icon(this, ic, Neon.purple, 4), LinearLayout.LayoutParams(d(28), d(28)))
-        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(d(10), 0, d(4), 0) }
-        col.addView(t(title, 14f, Neon.white, true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
-        if (sub.isNotBlank()) col.addView(t(sub, 12f, Neon.soft).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
-        row.addView(col, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-        if (onClose != null) row.addView(Neon.icon(this, R.drawable.ic_close, Neon.soft, 8) { onClose() }, LinearLayout.LayoutParams(d(36), d(36)))
-        row.layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = d(6) }
+    private fun miniRow(title: String, sub: String, ic: Int, onTap: () -> Unit, onClose: (() -> Unit)?, extra: Triple<Int, String, () -> Unit>? = null): View {
+        val row = linha().apply { background = tocavel(); setPadding(d(14), d(8), d(6), d(8)); minimumHeight = d(64); setOnClickListener { onTap() } }
+        row.addView(Neon.icon(this, ic, Neon.lilac, 0), lp(d(24), d(24)))
+        val col = coluna().apply { setPadding(d(14), 0, d(4), 0) }
+        col.addView(t(title, 15f, Neon.white, true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
+        if (sub.isNotBlank()) col.addView(t(sub, 14f, Neon.soft).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
+        row.addView(col, lp(0, WRAP_CONTENT, 1f))
+        if (extra != null) row.addView(Neon.icon(this, extra.first, Neon.soft, 12) { extra.third() }.apply { contentDescription = extra.second }, lp(d(46), d(46)))
+        if (onClose != null) row.addView(Neon.icon(this, R.drawable.ic_close, Neon.soft, 12) { onClose() }.apply { contentDescription = "Tirar $title" }, lp(d(46), d(46)))
+        row.layoutParams = lp(baixo = 8)
         return row
+    }
+
+    private fun deOnde(it: Hub.Item) = when {
+        it.kind == "youtube" -> "YouTube"
+        it.url.startsWith("file:") -> "Música da festa"
+        it.uri != null -> "Do celular"
+        else -> (it.mime?.uppercase() ?: "Link") + if (it.proxy) ", pelo celular" else ""
     }
 
     private fun renderQueue() {
         if (!::queueBox.isInitialized) return
+        fun salvar(it: Hub.Item) { val s = Library.Song.from(it); if (s != null) pickPlaylist(s) else toast("Esse não dá pra salvar na playlist") }
+        agoraBox.removeAllViews()
+        val cur = Hub.current
+        when {
+            cur != null -> agoraBox.addView(miniRow(cur.title, (if (cur.by != null) "Pedido por ${cur.by}, " else "") + deOnde(cur),
+                if (Hub.playing) R.drawable.ic_bars else R.drawable.ic_pause, { irParaTv() }, null, Triple(R.drawable.ic_star, "Salvar na playlist") { salvar(cur) }))
+            Hub.live && Hub.liveGroup == Hub.active.group -> agoraBox.addView(miniRow(if (Hub.mirroring) "Tela do celular" else "Som do celular", "Ao vivo", R.drawable.ic_cast, { irParaTv() }, null))
+            else -> agoraBox.addView(t("Nada tocando.", 15f, Neon.soft))
+        }
         queueBox.removeAllViews()
         val q = Hub.queue.toList()
-        if (q.isEmpty()) return
-        queueBox.addView(section("A seguir (${q.size})", t("Limpar", 13f, Neon.purple, true).apply {
-            setPadding(d(8), d(6), d(4), d(6)); setOnClickListener { Hub.clearQueue() }
+        queueBox.addView(section(if (q.isEmpty()) "Depois vem" else "Depois vem (${q.size})", if (q.isEmpty()) null else t("Limpar", 15f, Neon.lilac, true).apply {
+            gravity = Gravity.CENTER; minHeight = d(44); setPadding(d(12), 0, d(4), 0); setOnClickListener { Hub.clearQueue() }
         }))
+        if (q.isEmpty()) queueBox.addView(t("A fila está vazia. Peça uma música ou escolha uma playlist.", 15f, Neon.soft))
         q.forEachIndexed { i, it ->
-            val sub = (if (it.by != null) "pedido por ${it.by} · " else "") +
-                when { it.kind == "youtube" -> "YouTube"; it.url.startsWith("file:") -> "Música da festa"; it.mime != null -> it.mime.uppercase(); else -> "Link" }
-            val qItem = it
-            queueBox.addView(miniRow("${i + 1}. ${it.title}", sub, R.drawable.ic_play, { Hub.playQueued(i) }, { Hub.removeQueued(i) }).apply {
-                setOnLongClickListener {
-                    val song = Library.Song.from(qItem)
-                    if (song != null) pickPlaylist(song) else toast("Esse não dá pra salvar na playlist")
-                    true
-                }
+            queueBox.addView(miniRow(it.title, (if (it.by != null) "Pedido por ${it.by}, " else "") + deOnde(it), R.drawable.ic_play,
+                { Hub.playQueued(i) }, { Hub.removeQueued(i) }, Triple(R.drawable.ic_star, "Salvar na playlist") { salvar(it) }).apply {
+                setOnLongClickListener { _ -> salvar(it); true }
             })
         }
     }
@@ -1404,19 +1214,18 @@ class MainActivity : Activity() {
         if (key == libraryKey) return
         libraryKey = key
         libraryBox.removeAllViews()
-        libraryBox.addView(section("Playlists", t("+ Nova", 14f, Neon.purple, true).apply {
-            setPadding(d(8), d(6), d(4), d(6)); setOnClickListener { newPlaylist(null) }
-        }))
-        libraryBox.addView(miniRow("🔥 Mais tocadas",
-            if (top.isEmpty()) "As músicas que mais tocarem aparecem aqui" else "${top.size} músicas · a primeira tocou ${top.first().times}x",
+        libraryBox.addView(section("Minhas playlists"))
+        libraryBox.addView(miniRow("Mais tocadas",
+            if (top.isEmpty()) "As que mais tocarem aparecem aqui" else "${top.size} músicas, a primeira tocou ${top.first().times}x",
             R.drawable.ic_history, { showPlaylist(null) }, null))
         for (p in lists) {
-            libraryBox.addView(miniRow("🎵 ${p.name}", "${p.songs.size} música" + (if (p.songs.size == 1) "" else "s"),
-                R.drawable.ic_bars, { showPlaylist(p.name) }, null).apply {
+            libraryBox.addView(miniRow(p.name, "${p.songs.size} música" + (if (p.songs.size == 1) "" else "s"),
+                R.drawable.ic_music, { showPlaylist(p.name) }, null, Triple(R.drawable.ic_more, "Opções da playlist ${p.name}") { playlistOptions(p.name) }).apply {
                 setOnLongClickListener { playlistOptions(p.name); true }
             })
         }
-        if (cur != null) libraryBox.addView(miniRow("♡ Salvar a que está tocando", cur.title, R.drawable.ic_play, { pickPlaylist(cur) }, null))
+        libraryBox.addView(Neon.bigButton(this, "Nova playlist", null) { newPlaylist(null) }, lp(cima = 6))
+        if (cur != null) libraryBox.addView(smallButton("Salvar a que está tocando") { pickPlaylist(cur) }, lp(cima = 10))
     }
 
     /** escolhe em qual playlist salvar a música (ou cria uma nova) */
@@ -1480,7 +1289,7 @@ class MainActivity : Activity() {
             LinearLayout.LayoutParams(MATCH_PARENT, (resources.displayMetrics.heightPixels * 0.55).toInt()))
         var dlg: AlertDialog? = null
         fun songs(): List<Library.Song> = if (name == null) Library.mostPlayed().map { it.song } else Library.playlist(name)?.songs ?: emptyList()
-        fun pill(label: String, main: Boolean, f: () -> Unit) = t(label, 14f, if (main) Color.WHITE else Neon.purple, true).apply {
+        fun pill(label: String, main: Boolean, f: () -> Unit) = t(label, 14f, if (main) Color.WHITE else Neon.lilac, true).apply {
             gravity = Gravity.CENTER
             background = if (main) Neon.cardBg(this@MainActivity, Neon.purple, 20) else Neon.cardBg(this@MainActivity, Neon.cardHi, 20, Neon.stroke, 1)
             setPadding(d(10), d(10), d(10), d(10))
@@ -1492,7 +1301,7 @@ class MainActivity : Activity() {
             Library.play(l, shuffle, append)
             toast(when { append -> "${l.size} músicas na fila"; shuffle -> "Tocando misturado"; else -> "Tocando ${name ?: "as mais tocadas"}" })
             dlg?.dismiss()
-            if (!append && !Party.on) selectTab(2)
+            if (!append && !Party.on) irParaTv()
         }
         actions.addView(pill("▶ Tocar", true) { go(false, false) }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
         actions.addView(pill("🔀 Misturar", false) { go(true, false) }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { leftMargin = d(6) })
@@ -1505,19 +1314,19 @@ class MainActivity : Activity() {
                 if (top.isEmpty()) rows.addView(t("Ainda não tocou nada. Conforme as músicas forem tocando, as que mais tocarem aparecem aqui.", 14f, Neon.soft))
                 top.forEachIndexed { i, pl ->
                     val row = miniRow("${i + 1}. ${pl.song.title}", "tocou ${pl.times}x" + if (pl.song.kind == "youtube") " · YouTube" else " · do celular",
-                        R.drawable.ic_play, { Hub.playItem(pl.song.toItem()); dlg?.dismiss(); selectTab(2) },
+                        R.drawable.ic_play, { Hub.playItem(pl.song.toItem()); dlg?.dismiss(); irParaTv() },
                         { Library.forgetPlayed(pl.song); render(); libraryKey = "" })
-                    (row as LinearLayout).addView(t("+ Lista", 13f, Neon.purple, true).apply {
+                    (row as LinearLayout).addView(t("+ Lista", 13f, Neon.lilac, true).apply {
                         setPadding(d(8), d(8), d(6), d(8)); setOnClickListener { pickPlaylist(pl.song) }
                     }, 1.coerceAtMost(row.childCount).let { row.childCount - 1 })
                     rows.addView(row)
                 }
             } else {
                 val l = songs()
-                if (l.isEmpty()) rows.addView(t("Playlist vazia. Pra pôr música: segura o dedo numa música da busca do DJ ou da fila, ou toque em \"♡ Salvar a que está tocando\" no Início.", 14f, Neon.soft))
+                if (l.isEmpty()) rows.addView(t("Playlist vazia. Pra pôr música: segure o dedo numa música da busca do DJ ou toque na estrela dela em Músicas.", 14f, Neon.soft))
                 l.forEachIndexed { i, sg ->
                     rows.addView(miniRow("${i + 1}. ${sg.title}", if (sg.kind == "youtube") "YouTube" else "Do celular", R.drawable.ic_play,
-                        { Hub.playItem(sg.toItem()); dlg?.dismiss(); selectTab(2) },
+                        { Hub.playItem(sg.toItem()); dlg?.dismiss(); irParaTv() },
                         { Library.removeAt(name, i); render(); libraryKey = "" }))
                 }
             }
@@ -1551,8 +1360,8 @@ class MainActivity : Activity() {
                 else -> "Assistir de novo"
             }
             val row = miniRow(r.title, sub, if (r.kind == "iptv") R.drawable.ic_tv else R.drawable.ic_history,
-                { Hub.playRecent(r); if (r.kind != "iptv") selectTab(2) }, { Hub.removeRecent(r.url) })
-            row.setOnLongClickListener { Hub.playRecent(r, fromStart = true); selectTab(2); toast("Do começo"); true }
+                { Hub.playRecent(r); if (r.kind != "iptv") irParaTv() }, { Hub.removeRecent(r.url) })
+            row.setOnLongClickListener { Hub.playRecent(r, fromStart = true); irParaTv(); toast("Do começo"); true }
             recentBox.addView(row)
         }
     }
@@ -1563,7 +1372,7 @@ class MainActivity : Activity() {
         val search = EditText(this).apply {
             hint = "Procurar canal ou grupo"; isSingleLine = true
             setHintTextColor(Neon.soft); setTextColor(Neon.white)
-            background = Neon.cardBg(this@MainActivity, Color.parseColor("#0A1028"), 12)
+            background = Neon.cardBg(this@MainActivity, Neon.bgTop, 14, Neon.stroke, 2)
             setPadding(d(12), d(10), d(12), d(10))
         }
         box.addView(search, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = d(8) })
@@ -1576,9 +1385,9 @@ class MainActivity : Activity() {
             val f = list.filter { q.isBlank() || it.name.contains(q, true) || (it.group?.contains(q, true) == true) }
             for (ch in f.take(300)) {
                 val row = miniRow(ch.name, ch.group ?: "", R.drawable.ic_tv, {
-                    Hub.playItem(Iptv.toItem(ch)); dlg?.dismiss(); selectTab(2)
+                    Hub.playItem(Iptv.toItem(ch)); dlg?.dismiss(); irParaTv()
                 }, null)
-                (row as LinearLayout).addView(t("+ Fila", 13f, Neon.purple, true).apply {
+                (row as LinearLayout).addView(t("+ Fila", 13f, Neon.lilac, true).apply {
                     setPadding(d(10), d(8), d(10), d(8))
                     setOnClickListener { Hub.enqueue(Iptv.toItem(ch)); toast("Na fila: ${ch.name}") }
                 })
@@ -1602,7 +1411,9 @@ class MainActivity : Activity() {
 
     private fun updateProgress() {
         if (!::seek.isInitialized) return
-        val cur = Hub.current ?: return
+        val cur = Hub.current
+        tempoRow.visibility = if (cur != null) View.VISIBLE else View.GONE
+        if (cur == null) return
         val pos = Hub.position()
         val dur = cur.durMs
         seek.max = (dur / 1000).toInt().coerceAtLeast(1)
@@ -1611,8 +1422,6 @@ class MainActivity : Activity() {
             seek.progress = (pos / 1000).toInt()
             timeText.text = if (dur > 0) "${fmt(pos)} / ${fmt(dur)}" else fmt(pos)
         }
-        orbit.progress = if (dur > 0) pos.toFloat() / dur else 0f
-        orbit.timeText = fmt(pos)
     }
 
     private fun loadThumb(url: String) {
@@ -1622,7 +1431,7 @@ class MainActivity : Activity() {
                 c.connectTimeout = 6000; c.readTimeout = 8000
                 val bytes = c.inputStream.use { it.readBytes() }
                 val bmp: Bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return@thread
-                ui.post { if (thumbUrl == url) { thumb.scaleType = ImageView.ScaleType.CENTER_CROP; thumb.setImageBitmap(bmp) } }
+                ui.post { if (thumbUrl == url) tvView.capa = bmp }
             } catch (_: Exception) {}
         }
     }
@@ -1738,12 +1547,12 @@ class MainActivity : Activity() {
             body.addView(row, lp(8))
         }
         if (micStatus.isNotBlank()) {
-            body.addView(t(micStatus, 14f, Color.parseColor("#93C5FD"), true).apply {
-                background = Neon.cardBg(this@MainActivity, Color.parseColor("#111B3D"), 12, Color.parseColor("#1E3A8A"), 1)
+            body.addView(t(micStatus, 14f, Neon.greenLight, true).apply {
+                background = Neon.cardBg(this@MainActivity, Neon.cardHi, 12)
                 setPadding(d(12), d(10), d(12), d(10))
             }, lp(14))
         }
-        body.addView(t("Zerar medições", 13f, Neon.purple, true).apply {
+        body.addView(t("Zerar medições", 13f, Neon.lilac, true).apply {
             setPadding(0, d(14), 0, d(4))
             setOnClickListener { MicSync.forget(); micResult.clear(); micStatus = "Medições zeradas."; renderMic() }
         })
@@ -1803,29 +1612,6 @@ class MainActivity : Activity() {
             .setTitle("Ajustar atraso").setView(c).setPositiveButton("Pronto", null).show()
     }
 
-    // ================================================================== menu ☰
-
-    private fun showMenu(anchor: View) {
-        val pm = android.widget.PopupMenu(this, anchor)
-        pm.menu.add(0, 2, 0, "Vídeos e músicas do celular")
-        pm.menu.add(0, 3, 0, "Link direto")
-        pm.menu.add(0, 4, 0, "Som do celular (caixinha)")
-        pm.menu.add(0, 5, 0, "Controle da transmissão")
-        pm.menu.add(0, 6, 0, "Ajustar atraso das TVs")
-        pm.setOnMenuItemClickListener {
-            when (it.itemId) {
-                1 -> selectTab(1)
-                2 -> { selectTab(0); selectSource(1) }
-                3 -> { selectTab(0); selectSource(0) }
-                4 -> { selectTab(0); selectSource(2) }
-                5 -> selectTab(2)
-                6 -> adjustDialog()
-            }
-            true
-        }
-        pm.show()
-    }
-
     // ================================================================== abertura
 
     private fun showSplash() {
@@ -1833,7 +1619,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(Neon.bgTop, Neon.bgMid, Neon.bgBottom))
+                intArrayOf(Neon.bgTop, Neon.bgMid, Neon.bgTop))
             isClickable = true
         }
         s.addView(ImageView(this).apply { setImageResource(R.drawable.logo) }, LinearLayout.LayoutParams(d(170), d(170)))
@@ -1950,22 +1736,7 @@ class MainActivity : Activity() {
 
     private var aiInput: android.widget.EditText? = null
 
-    /** bolinha "DJ" no cantinho: pede música por voz ou texto, ela procura e toca */
-    private fun addAiButton() {
-        val fab = TextView(this).apply {
-            text = "DJ"; textSize = 19f; setLineSpacing(0f, 0.85f); setTextColor(Color.WHITE); gravity = Gravity.CENTER
-            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD)
-            background = android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-                intArrayOf(Neon.purple, Neon.blue)).apply { shape = android.graphics.drawable.GradientDrawable.OVAL }
-            elevation = d(8).toFloat()
-            contentDescription = "Pedir música pro DJ da Festa"
-            setOnClickListener { showAi() }
-        }
-        root.addView(fab, FrameLayout.LayoutParams(d(60), d(60), Gravity.BOTTOM or Gravity.END).apply {
-            setMargins(0, 0, d(18), d(84))
-        })
-    }
-
+    /** pede música por voz ou texto: ela procura e toca */
     private fun showAi(start: String = "") {
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(d(20), d(4), d(20), 0) }
         val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
@@ -2112,7 +1883,7 @@ class MainActivity : Activity() {
             if (resultCode == RESULT_OK && data != null && (wantMirror || Build.VERSION.SDK_INT >= 29)) {
                 Hub.lastError = null
                 CaptureService.start(this, resultCode, data, mirror = wantMirror)
-                selectTab(2)
+                irParaTv()
             } else toast(if (wantMirror) "Precisa da sua permissão pra espelhar a tela" else "Precisa da sua permissão pra pegar o som")
         }
     }

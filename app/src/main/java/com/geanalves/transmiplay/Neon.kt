@@ -13,34 +13,41 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 
-/** Tema "Neon clean": fundo azul-noite, cartões escuros com borda fina e cores neon nos botões. */
+/** Tema roxo do BeatPlay: fundo roxo-noite, cartões lisos sem borda, letra Lexend (feita pra ler fácil). */
 object Neon {
-    // fundo: branco gelado em degradê
-    val bgTop = Color.parseColor("#0B1230")
-    val bgMid = Color.parseColor("#070B1E")
-    val bgBottom = Color.parseColor("#050816")
-    // cartões brancos com borda bem clarinha
-    val card = Color.parseColor("#0F1631")
-    val cardHi = Color.parseColor("#15204A")
-    val stroke = Color.parseColor("#222C55")
-    // os nomes antigos continuam, agora com as cores novas
-    val purple = Color.parseColor("#3B82F6")     // azul neon principal
-    val purple2 = Color.parseColor("#8B5CF6")    // roxo neon
-    val lilac = Color.parseColor("#7DB3FF")      // textos de destaque
-    val blue = Color.parseColor("#22D3EE")       // verde-água
-    val green = Color.parseColor("#22C55E")
-    val greenDark = Color.parseColor("#0C2418")
-    val red = Color.parseColor("#F43F5E")
-    val soft = Color.parseColor("#93A0C4")       // texto secundário
-    val white = Color.parseColor("#EEF2FF")      // texto principal (claro)
-    val onAccent = Color.WHITE                   // texto em cima do azul
-    val track = Color.parseColor("#1B2550")
+    val bgTop = Color.parseColor("#150D2E")
+    val bgMid = bgTop
+    val bgBottom = Color.parseColor("#1B1239")   // barra de baixo
+    val card = Color.parseColor("#231845")
+    val fundoFolha = Color.parseColor("#1B1239") // janelas que sobem de baixo
+    val cardHi = Color.parseColor("#32245F")
+    val stroke = Color.parseColor("#49377F")
+    val purple = Color.parseColor("#7C3AED")     // botão principal
+    val purple2 = purple
+    val lilac = Color.parseColor("#B99BFF")      // ícones e textos de destaque
+    val blue = Color.parseColor("#A855F7")
+    val green = Color.parseColor("#16A34A")
+    val greenLight = Color.parseColor("#4ADE80")
+    val greenDark = Color.parseColor("#12352B")
+    val red = Color.parseColor("#D92D4A")
+    val redLight = Color.parseColor("#FF7B86")
+    val soft = Color.parseColor("#C1B5E3")       // texto secundário
+    val white = Color.parseColor("#F8F5FF")      // texto principal
+    val onAccent = Color.WHITE
+    val track = cardHi
+
+    private var fNormal: Typeface? = null
+    private var fForte: Typeface? = null
+    private fun fonte(ctx: Context, nome: String, peso: Int) =
+        try { Typeface.createFromAsset(ctx.assets, "fontes/$nome.ttf") } catch (_: Exception) { Typeface.create("sans-serif", peso) }
+    fun normal(ctx: Context): Typeface = fNormal ?: fonte(ctx, "lexend_regular", Typeface.NORMAL).also { fNormal = it }
+    fun forte(ctx: Context): Typeface = fForte ?: fonte(ctx, "lexend_forte", Typeface.BOLD).also { fForte = it }
 
     fun dp(ctx: Context, v: Int) = (v * ctx.resources.displayMetrics.density).toInt()
 
     fun background() = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(bgTop, bgMid, bgBottom))
 
-    fun cardBg(ctx: Context, color: Int = card, radius: Int = 16, strokeColor: Int = stroke, strokeW: Int = 1) =
+    fun cardBg(ctx: Context, color: Int = card, radius: Int = 18, strokeColor: Int = stroke, strokeW: Int = 0) =
         GradientDrawable().apply {
             setColor(color)
             cornerRadius = dp(ctx, radius).toFloat()
@@ -56,9 +63,7 @@ object Neon {
         setStroke(dp(ctx, if (on) 2 else 1), Color.argb(if (on) 255 else 170, Color.red(cor), Color.green(cor), Color.blue(cor)))
     }
 
-    fun buttonBg(ctx: Context, radius: Int = 26) = GradientDrawable(
-        GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(purple, purple2),
-    ).apply { cornerRadius = dp(ctx, radius).toFloat() }
+    fun buttonBg(ctx: Context, radius: Int = 18) = cardBg(ctx, purple, radius)
 
     fun circle(color: Int, strokeColor: Int = 0, strokeW: Int = 0) = GradientDrawable().apply {
         shape = GradientDrawable.OVAL; setColor(color); if (strokeW > 0) setStroke(strokeW, strokeColor)
@@ -67,7 +72,7 @@ object Neon {
     fun text(ctx: Context, s: CharSequence, size: Float = 15f, color: Int = white, bold: Boolean = false) =
         TextView(ctx).apply {
             text = s; textSize = size; setTextColor(color)
-            if (bold) typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+            typeface = if (bold) forte(ctx) else normal(ctx)
         }
 
     fun icon(ctx: Context, res: Int, tint: Int = white, pad: Int = 8, onClick: (() -> Unit)? = null) =
@@ -80,7 +85,7 @@ object Neon {
             }
         }
 
-    /** botão roxo grande com ícone */
+    /** botão grande com ícone */
     fun bigButton(ctx: Context, label: String, iconRes: Int?, onClick: () -> Unit): LinearLayout =
         LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -90,7 +95,8 @@ object Neon {
             isClickable = true; isFocusable = true
             setOnClickListener { onClick() }
             if (iconRes != null) addView(icon(ctx, iconRes, onAccent, 0), LinearLayout.LayoutParams(dp(ctx, 22), dp(ctx, 22)))
-            addView(text(ctx, label, 17f, onAccent, true).apply { setPadding(dp(ctx, 10), 0, 0, 0) })
+            minimumHeight = dp(ctx, 56)
+            addView(text(ctx, label, 16f, onAccent, true).apply { setPadding(dp(ctx, 10), 0, 0, 0) })
         }
 
     /** "Transmi" branco + "play" roxo */
@@ -106,69 +112,16 @@ object Neon {
             set(v) { field = v; invalidate() }
         private val p = Paint(Paint.ANTI_ALIAS_FLAG)
         init { setOnClickListener { on = !on; onChange(on) }; isFocusable = true }
+        override fun onInitializeAccessibilityNodeInfo(i: android.view.accessibility.AccessibilityNodeInfo) {
+            super.onInitializeAccessibilityNodeInfo(i); i.className = "android.widget.Switch"; i.isCheckable = true; i.isChecked = on
+        }
         override fun onDraw(c: Canvas) {
             val h = height.toFloat(); val w = width.toFloat()
-            p.color = if (on) purple else Color.parseColor("#334155")
+            p.color = if (on) green else stroke
             c.drawRoundRect(RectF(0f, 0f, w, h), h / 2, h / 2, p)
             p.color = Color.WHITE
             val r = h / 2 - h * 0.12f
             c.drawCircle(if (on) w - h / 2 else h / 2, h / 2, r, p)
-        }
-    }
-
-    /** bolinha de rádio */
-    class Radio(ctx: Context) : View(ctx) {
-        var checked = false
-            set(v) { field = v; invalidate() }
-        private val p = Paint(Paint.ANTI_ALIAS_FLAG)
-        override fun onDraw(c: Canvas) {
-            val r = width / 2f
-            p.style = Paint.Style.STROKE; p.strokeWidth = r * 0.16f
-            p.color = if (checked) purple2 else soft
-            c.drawCircle(r, r, r - p.strokeWidth, p)
-            if (checked) { p.style = Paint.Style.FILL; c.drawCircle(r, r, r * 0.45f, p) }
-        }
-    }
-
-    /** caixinha de marcar roxa */
-    class Check(ctx: Context, initial: Boolean, private val onChange: (Boolean) -> Unit) : View(ctx) {
-        var checked = initial
-            set(v) { field = v; invalidate() }
-        private val p = Paint(Paint.ANTI_ALIAS_FLAG)
-        init { setOnClickListener { checked = !checked; onChange(checked) } }
-        override fun onDraw(c: Canvas) {
-            val w = width.toFloat()
-            val rr = RectF(w * 0.06f, w * 0.06f, w * 0.94f, w * 0.94f)
-            if (checked) {
-                p.style = Paint.Style.FILL; p.color = purple
-                c.drawRoundRect(rr, w * 0.18f, w * 0.18f, p)
-                p.style = Paint.Style.STROKE; p.color = Color.WHITE; p.strokeWidth = w * 0.1f
-                p.strokeCap = Paint.Cap.ROUND; p.strokeJoin = Paint.Join.ROUND
-                val path = android.graphics.Path().apply {
-                    moveTo(w * 0.27f, w * 0.52f); lineTo(w * 0.43f, w * 0.68f); lineTo(w * 0.74f, w * 0.34f)
-                }
-                c.drawPath(path, p)
-            } else {
-                p.style = Paint.Style.STROKE; p.color = soft; p.strokeWidth = w * 0.08f
-                c.drawRoundRect(rr, w * 0.18f, w * 0.18f, p)
-            }
-        }
-    }
-
-    /** anel de progresso da "Transmissão Ativa" */
-    class Ring(ctx: Context) : View(ctx) {
-        var progress = 0f
-            set(v) { field = v; invalidate() }
-        private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
-        override fun onDraw(c: Canvas) {
-            val sw = width * 0.06f
-            val r = RectF(sw, sw, width - sw, height - sw)
-            p.strokeWidth = sw
-            p.color = Color.parseColor("#2A2463")
-            c.drawArc(r, 0f, 360f, false, p)
-            p.shader = android.graphics.SweepGradient(width / 2f, height / 2f, intArrayOf(purple2, Color.parseColor("#E879F9"), purple2), null)
-            c.drawArc(r, -90f, 360f * progress.coerceIn(0f, 1f), false, p)
-            p.shader = null
         }
     }
 }

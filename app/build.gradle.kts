@@ -15,6 +15,10 @@ android {
         val build = (project.findProperty("versionCode") as String?)?.toIntOrNull() ?: 1
         versionCode = build
         versionName = "1.$build"
+        // -Pteste gera uma cópia que instala do lado do app normal, sem mexer nele
+        val teste = project.hasProperty("teste")
+        if (teste) applicationIdSuffix = ".teste"
+        manifestPlaceholders["nomeApp"] = if (teste) "BeatPlay Teste" else "BeatPlay"
     }
 
     signingConfigs {
