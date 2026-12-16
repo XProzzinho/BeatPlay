@@ -221,7 +221,7 @@ class MainActivity : Activity() {
 
     private fun buildUi(): View {
         root = FrameLayout(this).apply { background = Neon.background() }
-        val col = coluna()
+        val col = coluna().apply { isFocusableInTouchMode = true } // senão o campo de pedir já abre selecionado
         root.addView(col, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
 
         // ---- topo: logo BeatPlay, volume das TVs e onde está tocando
