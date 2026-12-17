@@ -14,7 +14,7 @@ object Anuncios {
 
     const val MAX = 20
     /** quanto tempo o anúncio fica na tela (a música toca por baixo) */
-    const val TEMPO_MS = 10_000L
+    const val TEMPO_MS = 8_000L
     private const val MAX_BYTES = 8L * 1024 * 1024
 
     private fun prefs() = Hub.app.getSharedPreferences("transmiplay", android.content.Context.MODE_PRIVATE)
