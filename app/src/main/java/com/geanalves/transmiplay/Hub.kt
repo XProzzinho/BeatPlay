@@ -298,8 +298,7 @@ object Hub {
         for (s in allSessions()) inSession(s) {
             val cur = current
             // passagem: quando falta pouco, já carrega a próxima por cima
-            if (cur != null && playing && !fadeStarted && !endedHandled && crossfade && cur.durMs > 30_000 && now() > baseAt &&
-                !Anuncios.temPra(active.group)) {   // com anúncio não mistura: a música acaba, passa o anúncio e vem a próxima
+            if (cur != null && playing && !fadeStarted && !endedHandled && crossfade && cur.durMs > 30_000 && now() > baseAt) {
                 val next = if (currentIndex >= 0 && currentIndex + 1 < tracks.size) tracks[currentIndex + 1] else queue.firstOrNull()
                 if (next != null) {
                     val startup = if (next.kind == "youtube") 3500L + 1500L else 1200L + Proto.START_LEAD_MS
@@ -797,8 +796,8 @@ object Hub {
         if (!item.proxy || recents().none { it.url == item.url }) remember(item)
         if (!item.auto) try { Library.count(item) } catch (_: Exception) {}
         try { Party.notePlayed(item) } catch (_: Exception) {}
-        // anúncio: cobre a TV enquanto o vídeo carrega; a música começa do zero quando ele sai
-        val anuncio = if (comAnuncio && !loadingFade) Anuncios.proximo(active.group) else null
+        // anúncio: cobre a TV na passagem, com a música tocando por baixo (o som não para)
+        val anuncio = if (comAnuncio) Anuncios.proximo(active.group) else null
         sendAll(loadMsg(item).apply {
             if (loadingFade) put("fade", FADE_MS)
             if (anuncio != null) put("anuncio", anuncio).put("anuncioMs", Anuncios.TEMPO_MS)
@@ -808,7 +807,7 @@ object Hub {
         // dá um tempinho pras TVs carregarem e começa todo mundo junto
         // YouTube: dá mais tempo pras TVs carregarem o vídeo antes (evita travar no começo)
         worker.postDelayed({ inSession(ses) { if (sessionId == sid) doPlay() } },
-            if (anuncio != null) Anuncios.TEMPO_MS - lead() else if (item.kind == "youtube") 3500L else 1200L)
+            if (item.kind == "youtube") 3500L else 1200L)
     }
 
     fun togglePlay() = runOnWorker { if (playing) doPause() else doPlay() }

@@ -22,7 +22,7 @@ import kotlin.concurrent.thread
  */
 object Updater {
     // ---- muda só isso entre os apps
-    private const val REPO = "XProzzinho/Trasmiplay"
+    private const val REPO = "XProzzinho/BeatPlay"
     private const val ASSET = "Transmiplay.apk"
     // ----
 
