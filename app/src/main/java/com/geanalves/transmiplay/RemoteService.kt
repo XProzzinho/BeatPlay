@@ -75,10 +75,10 @@ class RemoteService : Service() {
                 val durs = b.getLongArray("durs") ?: LongArray(0)
                 val itens = ids.mapIndexed { i, id ->
                     Hub.Item("youtube", id, tits.getOrNull(i) ?: "YouTube", durMs = durs.getOrNull(i) ?: 0L,
-                        thumb = "https://i.ytimg.com/vi/$id/hqdefault.jpg", by = "SoundBeat")
+                        thumb = "https://i.ytimg.com/vi/$id/hqdefault.jpg", by = Hub.SOUNDBEAT)
                 }
                 if (itens.isEmpty()) return
-                Hub.clearQueue()
+                Hub.limpaFundo()
                 Hub.playItem(itens[0])
                 itens.drop(1).forEach { Hub.enqueue(it) }
             }
@@ -88,7 +88,7 @@ class RemoteService : Service() {
                 val durs = b.getLongArray("durs") ?: LongArray(0)
                 val itens = ids.mapIndexed { i, id ->
                     Hub.Item("youtube", id, tits.getOrNull(i) ?: "YouTube", durMs = durs.getOrNull(i) ?: 0L,
-                        thumb = "https://i.ytimg.com/vi/$id/hqdefault.jpg", by = "SoundBeat")
+                        thumb = "https://i.ytimg.com/vi/$id/hqdefault.jpg", by = Hub.SOUNDBEAT)
                 }
                 if (b.getBoolean("frente")) itens.reversed().forEach { Hub.enqueueFront(it) } else itens.forEach { Hub.enqueue(it) }
             }
@@ -99,6 +99,11 @@ class RemoteService : Service() {
             "ir" -> Hub.seek(b.getLong("ms"))
             "parar" -> { Hub.clearQueue(); Hub.stopAll() }
             "vol" -> Hub.volAll(b.getInt("delta"))
+            // começa ou encerra o modo festa (QR code na TV)
+            "festa" -> {
+                Party.setOn(b.getBoolean("on"))
+                Thread { try { Party.pushToTvs() } catch (_: Exception) {} }.start()
+            }
         }
         ui.postDelayed({ sendState() }, 300)
     }
@@ -149,6 +154,9 @@ class RemoteService : Service() {
             putLong("dur", c?.durMs ?: 0L)
             putBoolean("tocando", Hub.playing)
             putStringArrayList("tvs", ArrayList(Hub.groupTvs().filter { it.enabled }.map { it.name }))
+            putBoolean("festa", Party.on)
+            putString("festaUrl", if (Party.on) Party.url() ?: "" else "")
+            putInt("pedidos", Hub.pedidos)
             putStringArrayList("fila", ArrayList(Hub.queue.map { if (it.kind == "youtube") it.url else "" }))
         }
         for (cl in clients) {
