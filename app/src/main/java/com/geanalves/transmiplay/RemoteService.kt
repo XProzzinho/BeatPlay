@@ -16,7 +16,7 @@ import java.util.concurrent.CopyOnWriteArrayList
  * Porta pro SoundBeat (app de música): ele manda as músicas e os comandos,
  * o BeatPlay toca nas TVs e devolve o que está tocando.
  * O SB Painel usa a mesma porta pra escolher o estilo da festa e os anúncios da TV.
- * Só apps assinados com a mesma chave conseguem usar (permissão "signature").
+ * Só apps assinados com a mesma chave conseguem usar, mais o SoundBeat com a chave nova dele (certificado conferido).
  */
 class RemoteService : Service() {
     private val clients = CopyOnWriteArrayList<Messenger>()
@@ -62,9 +62,23 @@ class RemoteService : Service() {
     private val confiaveis = HashSet<Int>()
     private fun confiavel(uid: Int): Boolean {
         if (uid < 0 || uid in confiaveis) return uid >= 0
-        val ok = try { packageManager.checkSignatures(uid, android.os.Process.myUid()) == android.content.pm.PackageManager.SIGNATURE_MATCH } catch (_: Exception) { false }
+        val ok = try {
+            packageManager.checkSignatures(uid, android.os.Process.myUid()) == android.content.pm.PackageManager.SIGNATURE_MATCH || soundBeatChaveNova(uid)
+        } catch (_: Exception) { false }
         if (ok) confiaveis += uid
         return ok
+    }
+
+    /** o SoundBeat passou a ter chave própria (dez/2026): aceita ele pelo nome do pacote + certificado conferido */
+    @Suppress("DEPRECATION")
+    private fun soundBeatChaveNova(uid: Int): Boolean {
+        val pkgs = packageManager.getPackagesForUid(uid) ?: return false
+        if (SOUNDBEAT !in pkgs) return false
+        val certs = if (android.os.Build.VERSION.SDK_INT >= 28)
+            packageManager.getPackageInfo(SOUNDBEAT, android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES).signingInfo?.apkContentsSigners
+        else packageManager.getPackageInfo(SOUNDBEAT, android.content.pm.PackageManager.GET_SIGNATURES).signatures
+        val md = java.security.MessageDigest.getInstance("SHA-256")
+        return (certs ?: return false).any { c -> md.digest(c.toByteArray()).joinToString("") { "%02X".format(it) } in CERT_SOUNDBEAT }
     }
 
     private fun comando(b: Bundle) {
@@ -165,4 +179,7 @@ class RemoteService : Service() {
     }
 
     companion object { const val OLA = 1; const val TCHAU = 2; const val CMD = 3; const val ESTILO = 4; const val ANUNCIO = 5; const val ESTADO = 10; const val ESTILOS = 11; const val ANUNCIOS = 12 }
+    private val SOUNDBEAT = "com.geanalves.soundbeat"
+    /** SHA-256 do certificado da chave nova do SoundBeat (sai no log da compilação dele) */
+    private val CERT_SOUNDBEAT = setOf("F69B258CB9F8062DBA910DE813338B7C08CDF787AC448B969841EB58D406CCA8")
 }
