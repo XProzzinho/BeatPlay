@@ -12,7 +12,7 @@ import kotlin.concurrent.thread
 /**
  * Anúncios que o dono manda pela internet (SB Painel → Firebase → todos os BeatPlay).
  * Cada aparelho se registra sozinho com um número sorteado (sem nome, e-mail nem telefone) e recebe:
- * os anúncios gerais (config/anuncios) e os que o dono escolheu só pra ele (clientes/{id}).
+ * os anúncios gerais (config/anuncios), menos os que o dono desmarcou pra ele ("fora"), e os que escolheu pra ele (clientes/{id}).
  * Sem internet continua passando os últimos que baixou.
  */
 object Nuvem {
@@ -69,9 +69,15 @@ object Nuvem {
         }
         val (codG, gerais) = req("GET", "/v1/$docs/config/anuncios", null)
         if (codG != 200 && codG != 404) return false
-        val ids = (valendo(cliente, "anuncios") + valendo(gerais, "gerais")).distinct().filter { valido(it) }
-        val idsCanto = (valendo(cliente, "cantos") + valendo(gerais, "cantos")).distinct().filter { valido(it) }
-        val temCanto = textos(cliente, "cantos").isNotEmpty() || textos(gerais, "cantos").isNotEmpty()
+        // parado pelo dono (em todos ou só aqui) ou desmarcado pra este cliente: não passa
+        val nao = (textos(cliente, "parados") + textos(gerais, "parados")).toSet()
+        val fora = textos(cliente, "fora").toSet()
+        fun valendo(meus: String, deTodos: String) =
+            (textos(cliente, meus) + textos(gerais, deTodos).filter { it !in fora }).distinct().filter { it !in nao && valido(it) }
+        val ids = valendo("anuncios", "gerais")
+        val idsCanto = valendo("cantos", "cantos")
+        // o dono usa anúncios de canto? então o canto só mostra esses, mesmo que nenhum seja pra cá
+        val temCanto = listOf(cliente to "cantos", gerais to "cantos", gerais to "algunsCantos").any { (d, c) -> textos(d, c).isNotEmpty() }
         val todos = (ids + idsCanto).distinct()
         var tudo = true
         for (a in todos) if (arquivo(a) == null && !baixa(a)) tudo = false
@@ -86,7 +92,6 @@ object Nuvem {
         return tudo
     }
 
-    private fun valendo(doc: JSONObject, campo: String): List<String> = textos(doc, campo).let { l -> val p = textos(doc, "parados"); l.filter { it !in p } }
     private fun textos(doc: JSONObject, campo: String): List<String> {
         val a = doc.optJSONObject("fields")?.optJSONObject(campo)?.optJSONObject("arrayValue")?.optJSONArray("values") ?: return emptyList()
         return (0 until a.length()).map { a.getJSONObject(it).optString("stringValue") }.filter { it.isNotEmpty() }
