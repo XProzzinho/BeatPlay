@@ -268,6 +268,7 @@ object Hub {
         thread(name = "audio", isDaemon = true) { runAudioServer() }
         thread(name = "video", isDaemon = true) { runVideoServer() }
         Cast.start(app)
+        Nuvem.liga()
         thread(name = "discovery", isDaemon = true) { runDiscovery() }
         http = HttpServer(Proto.HTTP_PORT).also { it.start() }
         worker.post(object : Runnable {

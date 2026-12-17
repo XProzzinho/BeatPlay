@@ -7,7 +7,7 @@ import java.io.InputStream
 
 /**
  * Anúncios (imagens) que cobrem a TV enquanto a próxima música carrega.
- * O dono escolhe no SB Painel, que fala com o BeatPlay pelo RemoteService.
+ * O dono escolhe no SB Painel: pela internet pra todos os aparelhos ([Nuvem]), ou só neste celular pelo RemoteService.
  */
 object Anuncios {
     class Anuncio(val id: String, val ativo: Boolean)
@@ -20,12 +20,12 @@ object Anuncios {
     private fun prefs() = Hub.app.getSharedPreferences("transmiplay", android.content.Context.MODE_PRIVATE)
     private fun pasta() = File(Hub.app.filesDir, "anuncios").apply { mkdirs() }
     fun arquivo(id: String): File? =
-        if (id.isEmpty() || !id.all { it.isLetterOrDigit() }) null else File(pasta(), "$id.jpg").takeIf { it.isFile }
+        if (id.isEmpty() || !id.all { it.isLetterOrDigit() }) null else File(pasta(), "$id.jpg").takeIf { it.isFile } ?: Nuvem.arquivo(id)
 
     @Synchronized fun lista(): List<Anuncio> = try {
         val a = JSONArray(prefs().getString("anuncios", "[]"))
         (0 until a.length()).map { a.getJSONObject(it) }.map { Anuncio(it.getString("id"), it.optBoolean("ativo", true)) }
-            .filter { arquivo(it.id) != null }
+            .filter { File(pasta(), "${it.id}.jpg").isFile }
     } catch (_: Exception) { emptyList() }
 
     private fun salva(l: List<Anuncio>) {
@@ -57,19 +57,22 @@ object Anuncios {
     }
 
     @Synchronized fun liga(id: String, ativo: Boolean) = salva(lista().map { if (it.id == id) Anuncio(id, ativo) else it })
-    @Synchronized fun tira(id: String) { val l = lista().filter { it.id != id }; arquivo(id)?.delete(); salva(l) }
+    @Synchronized fun tira(id: String) { val l = lista().filter { it.id != id }; if (id.all { it.isLetterOrDigit() }) File(pasta(), "$id.jpg").delete(); salva(l) }
+
+    /** tudo que está valendo: os da internet (do cliente, depois os gerais) e os deste celular */
+    private fun valendo(): List<String> = Nuvem.ativos() + lista().filter { it.ativo }.map { it.id }
 
     /** as TVs baixam as imagens antes, pra aparecerem na hora */
-    fun msgLista(): JSONObject = JSONObject().put("t", "anuncios").put("ids", JSONArray(lista().filter { it.ativo }.map { it.id }))
+    fun msgLista(): JSONObject = JSONObject().put("t", "anuncios").put("ids", JSONArray(valendo()))
 
     /** tem anúncio pra passar nesse grupo? (só nas TVs com BeatTV) */
-    fun temPra(grupo: String): Boolean = Hub.tvs.any { it.enabled && it.group == grupo } && lista().any { it.ativo }
+    fun temPra(grupo: String): Boolean = Hub.tvs.any { it.enabled && it.group == grupo } && valendo().isNotEmpty()
 
     private val ultimo = HashMap<String, String>()
     /** o próximo da vez (um de cada vez, na ordem, e volta pro primeiro) */
     @Synchronized fun proximo(grupo: String): String? {
         if (!temPra(grupo)) return null
-        val ids = lista().filter { it.ativo }.map { it.id }
+        val ids = valendo().ifEmpty { return null }
         val id = ids[(ids.indexOf(ultimo[grupo]) + 1) % ids.size]
         ultimo[grupo] = id
         return id

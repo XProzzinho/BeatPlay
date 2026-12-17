@@ -15,7 +15,13 @@ android {
         val build = (project.findProperty("versionCode") as String?)?.toIntOrNull() ?: 1
         versionCode = build
         versionName = "1.$build"
+
+        // o mesmo projeto Firebase do SoundBeat (Secret do repositório no GitHub); vazio = sem anúncios pela internet
+        val fb = ((project.findProperty("FIREBASE_PROJECT_ID") as String?) ?: System.getenv("FIREBASE_PROJECT_ID") ?: "").trim()
+        buildConfigField("String", "FIREBASE_PROJECT_ID", "\"$fb\"")
     }
+
+    buildFeatures { buildConfig = true }
 
     signingConfigs {
         create("geanplay") {
