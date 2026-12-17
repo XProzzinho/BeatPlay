@@ -1,0 +1,77 @@
+package com.geanalves.transmiplay
+
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.io.InputStream
+
+/**
+ * Anúncios (imagens) que cobrem a TV enquanto a próxima música carrega.
+ * O dono escolhe no SB Painel, que fala com o BeatPlay pelo RemoteService.
+ */
+object Anuncios {
+    class Anuncio(val id: String, val ativo: Boolean)
+
+    const val MAX = 20
+    /** quanto tempo o anúncio fica na tela (a música começa quando ele sai) */
+    const val TEMPO_MS = 10_000L
+    private const val MAX_BYTES = 8L * 1024 * 1024
+
+    private fun prefs() = Hub.app.getSharedPreferences("transmiplay", android.content.Context.MODE_PRIVATE)
+    private fun pasta() = File(Hub.app.filesDir, "anuncios").apply { mkdirs() }
+    fun arquivo(id: String): File? =
+        if (id.isEmpty() || !id.all { it.isLetterOrDigit() }) null else File(pasta(), "$id.jpg").takeIf { it.isFile }
+
+    @Synchronized fun lista(): List<Anuncio> = try {
+        val a = JSONArray(prefs().getString("anuncios", "[]"))
+        (0 until a.length()).map { a.getJSONObject(it) }.map { Anuncio(it.getString("id"), it.optBoolean("ativo", true)) }
+            .filter { arquivo(it.id) != null }
+    } catch (_: Exception) { emptyList() }
+
+    private fun salva(l: List<Anuncio>) {
+        val a = JSONArray()
+        l.forEach { a.put(JSONObject().put("id", it.id).put("ativo", it.ativo)) }
+        prefs().edit().putString("anuncios", a.toString()).apply()
+        Hub.sendToAll(msgLista())
+    }
+
+    /** guarda uma imagem nova (já entra passando). Falso = não deu */
+    @Synchronized fun poe(entrada: InputStream): Boolean {
+        val l = lista()
+        if (l.size >= MAX) return false
+        val id = java.util.UUID.randomUUID().toString().filter { it.isLetterOrDigit() }
+        val f = File(pasta(), "$id.jpg")
+        return try {
+            var total = 0L
+            f.outputStream().use { out ->
+                val buf = ByteArray(64 * 1024)
+                while (true) {
+                    val n = entrada.read(buf); if (n < 0) break
+                    total += n; if (total > MAX_BYTES) throw java.io.IOException("imagem grande demais")
+                    out.write(buf, 0, n)
+                }
+            }
+            if (total == 0L) throw java.io.IOException("imagem vazia")
+            salva(l + Anuncio(id, true)); true
+        } catch (_: Exception) { f.delete(); false }
+    }
+
+    @Synchronized fun liga(id: String, ativo: Boolean) = salva(lista().map { if (it.id == id) Anuncio(id, ativo) else it })
+    @Synchronized fun tira(id: String) { val l = lista().filter { it.id != id }; arquivo(id)?.delete(); salva(l) }
+
+    /** as TVs baixam as imagens antes, pra aparecerem na hora */
+    fun msgLista(): JSONObject = JSONObject().put("t", "anuncios").put("ids", JSONArray(lista().filter { it.ativo }.map { it.id }))
+
+    /** tem anúncio pra passar nesse grupo? (só nas TVs com BeatTV) */
+    fun temPra(grupo: String): Boolean = Hub.tvs.any { it.enabled && it.group == grupo } && lista().any { it.ativo }
+
+    private val ultimo = HashMap<String, String>()
+    /** o próximo da vez (um de cada vez, na ordem, e volta pro primeiro) */
+    @Synchronized fun proximo(grupo: String): String? {
+        if (!temPra(grupo)) return null
+        val ids = lista().filter { it.ativo }.map { it.id }
+        val id = ids[(ids.indexOf(ultimo[grupo]) + 1) % ids.size]
+        ultimo[grupo] = id
+        return id
+    }
+}

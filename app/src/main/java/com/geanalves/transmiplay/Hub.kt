@@ -294,7 +294,8 @@ object Hub {
         for (s in allSessions()) inSession(s) {
             val cur = current
             // passagem: quando falta pouco, já carrega a próxima por cima
-            if (cur != null && playing && !fadeStarted && !endedHandled && crossfade && cur.durMs > 30_000 && now() > baseAt) {
+            if (cur != null && playing && !fadeStarted && !endedHandled && crossfade && cur.durMs > 30_000 && now() > baseAt &&
+                !Anuncios.temPra(active.group)) {   // com anúncio não mistura: a música acaba, passa o anúncio e vem a próxima
                 val next = if (currentIndex >= 0 && currentIndex + 1 < tracks.size) tracks[currentIndex + 1] else queue.firstOrNull()
                 if (next != null) {
                     val startup = if (next.kind == "youtube") 3500L + 1500L else 1200L + Proto.START_LEAD_MS
@@ -488,6 +489,7 @@ object Hub {
                             send(volMsg())
                             group = prefs().getString("group_$name", null)?.takeIf { it in groups } ?: groups[0]
                             send(cfgMsg(group))
+                            send(Anuncios.msgLista())
                             val me = this
                             if (enabled) runOnWorker { inSession(sessionFor(group)) { me.sendCurrent() } }
                             notifyUi()
@@ -767,7 +769,7 @@ object Hub {
         }
     }
 
-    private fun load(item: Item, index: Int, startPos: Long = 0) {
+    private fun load(item: Item, index: Int, startPos: Long = 0, comAnuncio: Boolean = true) {
         if (live && liveGroup == active.group) CaptureService.stop(app)
         savePos()
         sessionId = ++idSeq
@@ -784,12 +786,18 @@ object Hub {
         if (!item.proxy || recents().none { it.url == item.url }) remember(item)
         if (!item.auto) try { Library.count(item) } catch (_: Exception) {}
         try { Party.notePlayed(item) } catch (_: Exception) {}
-        sendAll(loadMsg(item).apply { if (loadingFade) put("fade", FADE_MS) })
+        // anúncio: cobre a TV enquanto o vídeo carrega; a música começa do zero quando ele sai
+        val anuncio = if (comAnuncio && !loadingFade) Anuncios.proximo(active.group) else null
+        sendAll(loadMsg(item).apply {
+            if (loadingFade) put("fade", FADE_MS)
+            if (anuncio != null) put("anuncio", anuncio).put("anuncioMs", Anuncios.TEMPO_MS)
+        })
         sendAll(stateMsg())
         notifyUi()
         // dá um tempinho pras TVs carregarem e começa todo mundo junto
         // YouTube: dá mais tempo pras TVs carregarem o vídeo antes (evita travar no começo)
-        worker.postDelayed({ inSession(ses) { if (sessionId == sid) doPlay() } }, if (item.kind == "youtube") 3500 else 1200)
+        worker.postDelayed({ inSession(ses) { if (sessionId == sid) doPlay() } },
+            if (anuncio != null) Anuncios.TEMPO_MS - lead() else if (item.kind == "youtube") 3500L else 1200L)
     }
 
     fun togglePlay() = runOnWorker { if (playing) doPause() else doPlay() }
@@ -877,7 +885,7 @@ object Hub {
             lastError = "A TV não abriu direto. Tentando passar o vídeo pelo celular…"
             notifyUi()
             val pos = position()
-            load(cur.copy(proxy = true), currentIndex)
+            load(cur.copy(proxy = true), currentIndex, comAnuncio = false)
             if (pos > 3000) worker.postDelayed({ inSession(ses) { seekNow(pos) } }, 200)
             return
         }

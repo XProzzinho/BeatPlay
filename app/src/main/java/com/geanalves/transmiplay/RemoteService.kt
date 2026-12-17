@@ -8,13 +8,14 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.Message
 import android.os.Messenger
+import android.os.ParcelFileDescriptor
 import android.os.RemoteException
 import java.util.concurrent.CopyOnWriteArrayList
 
 /**
  * Porta pro SoundBeat (app de música): ele manda as músicas e os comandos,
  * o BeatPlay toca nas TVs e devolve o que está tocando.
- * O SB Painel usa a mesma porta pra escolher o estilo da festa na TV.
+ * O SB Painel usa a mesma porta pra escolher o estilo da festa e os anúncios da TV.
  * Só apps assinados com a mesma chave conseguem usar (permissão "signature").
  */
 class RemoteService : Service() {
@@ -35,6 +36,7 @@ class RemoteService : Service() {
                     m.data?.getString("estilo")?.let { Party.setStyle(it) }
                     m.replyTo?.let { mandaEstilos(it) }
                 }
+                ANUNCIO -> anuncio(Bundle(m.data ?: Bundle()), m.replyTo)
             }
         }
     })
@@ -51,6 +53,7 @@ class RemoteService : Service() {
     override fun onDestroy() {
         Hub.watchers -= watcher
         ui.removeCallbacks(tick)
+        arquivos.shutdown()
         super.onDestroy()
     }
 
@@ -100,6 +103,32 @@ class RemoteService : Service() {
         ui.postDelayed({ sendState() }, 300)
     }
 
+    /** "poe" (imagem em "img"), "liga" (id + ativo), "tira" (id) ou nada = só pergunta. Sempre responde com a lista */
+    private fun anuncio(b: Bundle, volta: Messenger?) = arquivos.execute {
+        val id = b.getString("id") ?: ""
+        var ok = true
+        when (b.getString("acao")) {
+            "poe" -> @Suppress("DEPRECATION") b.getParcelable<ParcelFileDescriptor>("img").let { pfd ->
+                ok = pfd != null && try { ParcelFileDescriptor.AutoCloseInputStream(pfd).use { Anuncios.poe(it) } } catch (_: Exception) { false }
+            }
+            "liga" -> Anuncios.liga(id, b.getBoolean("ativo"))
+            "tira" -> Anuncios.tira(id)
+        }
+        if (volta == null) return@execute
+        val l = Anuncios.lista()
+        val imgs = ArrayList<ParcelFileDescriptor>()
+        try {
+            l.forEach { a -> imgs += ParcelFileDescriptor.open(Anuncios.arquivo(a.id), ParcelFileDescriptor.MODE_READ_ONLY) }
+            volta.send(Message.obtain(null, ANUNCIOS).apply { data = Bundle().apply {
+                putBoolean("ok", ok)
+                putStringArrayList("ids", ArrayList(l.map { it.id }))
+                putBooleanArray("ativos", BooleanArray(l.size) { l[it].ativo })
+                putParcelableArrayList("imgs", imgs)
+            } })
+        } catch (_: Exception) {} finally { imgs.forEach { try { it.close() } catch (_: Exception) {} } }
+    }
+    private val arquivos = java.util.concurrent.Executors.newSingleThreadExecutor()
+
     private fun mandaEstilos(para: Messenger) {
         val d = Bundle().apply {
             putString("estilo", Party.style)
@@ -127,5 +156,5 @@ class RemoteService : Service() {
         }
     }
 
-    companion object { const val OLA = 1; const val TCHAU = 2; const val CMD = 3; const val ESTILO = 4; const val ESTADO = 10; const val ESTILOS = 11 }
+    companion object { const val OLA = 1; const val TCHAU = 2; const val CMD = 3; const val ESTILO = 4; const val ANUNCIO = 5; const val ESTADO = 10; const val ESTILOS = 11; const val ANUNCIOS = 12 }
 }

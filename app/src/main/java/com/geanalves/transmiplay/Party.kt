@@ -264,6 +264,7 @@ object Party {
         "ogg", "opus" -> "audio/ogg"
         "flac" -> "audio/flac"
         "wav" -> "audio/wav"
+        "jpg" -> "image/jpeg"
         else -> "audio/mpeg"
     }
 

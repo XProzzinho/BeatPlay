@@ -67,7 +67,8 @@ class HttpServer(private val port: Int) {
                 val query = parts[1].substringAfter('?', "")
                 if (path == "/p") { proxy(out, method, query, range); return }
                 if (path == "/festa" || path.startsWith("/festa/")) { Party.handle(out, method, path, query, inp, bodyLen, sock.inetAddress?.hostAddress ?: ""); return }
-                val uri = if (path == "/sub") Hub.subUri else if (path.startsWith("/f/")) Party.fileUri(path.removePrefix("/f/")) else {
+                val uri = if (path == "/sub") Hub.subUri else if (path.startsWith("/f/")) Party.fileUri(path.removePrefix("/f/"))
+                    else if (path.startsWith("/anuncio/")) Anuncios.arquivo(path.removePrefix("/anuncio/"))?.let { android.net.Uri.fromFile(it) } else {
                     val idx = path.removePrefix("/m/").toIntOrNull()
                     idx?.let { Hub.tracks.getOrNull(it) }?.uri
                 }
