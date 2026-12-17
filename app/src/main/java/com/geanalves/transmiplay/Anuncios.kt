@@ -62,8 +62,11 @@ object Anuncios {
     /** tudo que está valendo: os da internet (do cliente, depois os gerais) e os deste celular */
     private fun valendo(): List<String> = Nuvem.ativos() + lista().filter { it.ativo }.map { it.id }
 
-    /** as TVs baixam as imagens antes, pra aparecerem na hora */
-    fun msgLista(): JSONObject = JSONObject().put("t", "anuncios").put("ids", JSONArray(valendo()))
+    /** as TVs baixam as imagens antes, pra aparecerem na hora. "cantos" = as que passam pequenas no canto do vídeo */
+    fun msgLista(): JSONObject {
+        val cheios = valendo(); val cantos = Nuvem.cantos() ?: cheios
+        return JSONObject().put("t", "anuncios").put("ids", JSONArray((cheios + cantos).distinct())).put("cantos", JSONArray(cantos))
+    }
 
     /** tem anúncio pra passar nesse grupo? (só nas TVs com BeatTV) */
     fun temPra(grupo: String): Boolean = Hub.tvs.any { it.enabled && it.group == grupo } && valendo().isNotEmpty()

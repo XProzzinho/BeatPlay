@@ -37,8 +37,11 @@ object Nuvem {
     private fun valido(id: String) = id.isNotEmpty() && id.length <= 64 && id.all { it.isLetterOrDigit() }
     fun arquivo(id: String): File? = if (!valido(id)) null else File(pasta(), "$id.jpg").takeIf { it.isFile }
     /** os que estão valendo agora e já foram baixados */
-    fun ativos(): List<String> = try {
-        val a = JSONArray(prefs().getString("anuncios_nuvem", "[]"))
+    fun ativos(): List<String> = guardados("anuncios_nuvem")
+    /** os pequenos, do canto do vídeo. null = o dono não pôs nenhum: o canto usa os da tela cheia */
+    fun cantos(): List<String>? = if (prefs().getString("cantos_nuvem", null) == null) null else guardados("cantos_nuvem")
+    private fun guardados(chave: String): List<String> = try {
+        val a = JSONArray(prefs().getString(chave, "[]"))
         (0 until a.length()).map { a.getString(it) }.filter { arquivo(it) != null }
     } catch (_: Exception) { emptyList() }
 
@@ -67,12 +70,17 @@ object Nuvem {
         val (codG, gerais) = req("GET", "/v1/$docs/config/anuncios", null)
         if (codG != 200 && codG != 404) return false
         val ids = (valendo(cliente, "anuncios") + valendo(gerais, "gerais")).distinct().filter { valido(it) }
+        val idsCanto = (valendo(cliente, "cantos") + valendo(gerais, "cantos")).distinct().filter { valido(it) }
+        val temCanto = textos(cliente, "cantos").isNotEmpty() || textos(gerais, "cantos").isNotEmpty()
+        val todos = (ids + idsCanto).distinct()
         var tudo = true
-        for (a in ids) if (arquivo(a) == null && !baixa(a)) tudo = false
+        for (a in todos) if (arquivo(a) == null && !baixa(a)) tudo = false
         val novos = ids.filter { arquivo(it) != null }
-        if (novos != ativos() || prefs().getString("anuncios_nuvem", null) == null) {
-            prefs().edit().putString("anuncios_nuvem", JSONArray(novos).toString()).apply()
-            pasta().listFiles()?.forEach { if (it.name.removeSuffix(".jpg") !in ids) it.delete() }
+        val novosCanto = if (temCanto) idsCanto.filter { arquivo(it) != null } else null
+        if (novos != ativos() || novosCanto != cantos() || prefs().getString("anuncios_nuvem", null) == null) {
+            prefs().edit().putString("anuncios_nuvem", JSONArray(novos).toString())
+                .putString("cantos_nuvem", novosCanto?.let { JSONArray(it).toString() }).apply()
+            pasta().listFiles()?.forEach { if (it.name.removeSuffix(".jpg") !in todos) it.delete() }
             Hub.sendToAll(Anuncios.msgLista())
         }
         return tudo
