@@ -23,7 +23,15 @@ jobs:
         with:
           gradle-version: "8.14.3"
 
+      - name: Conferir Firebase
+        env:
+          FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+        run: |
+          if [ -z "$FIREBASE_PROJECT_ID" ]; then echo "::warning::Sem o Secret FIREBASE_PROJECT_ID: o app sai sem os anúncios pela internet."; else echo "Firebase configurado."; fi
+
       - name: Compilar
+        env:
+          FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
         run: gradle assembleRelease --no-daemon -PversionCode=${{ github.run_number }}
 
       - name: Renomear APK
