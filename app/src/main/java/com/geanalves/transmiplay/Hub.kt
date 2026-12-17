@@ -49,10 +49,13 @@ object Hub {
         val likes: Int get() = voters.size
         /** posto pelo DJ automático (convidado sempre entra na frente) */
         val auto: Boolean get() = by == AUTO_DJ
+        /** música de fundo (playlist do SoundBeat ou DJ automático): os pedidos da festa passam na frente */
+        val fundo: Boolean get() = auto || by == SOUNDBEAT
     }
 
     private val qidSeq = java.util.concurrent.atomic.AtomicInteger()
     const val AUTO_DJ = "DJ da Festa"
+    const val SOUNDBEAT = "SoundBeat"
 
     data class Sub(val url: String, val mime: String, val local: Boolean)
 
@@ -605,9 +608,9 @@ object Hub {
         // a última música já acabou (tudo parado no fim): o pedido novo começa na hora, não fica esperando na fila
         val finished = current != null && !playing && endedHandled && !caixinha
         if (queueIt && (current != null || caixinha) && !finished) {
-            // pedido de gente entra antes das músicas que o DJ automático escolheu
-            val firstAuto = queue.indexOfFirst { it.auto }
-            if (!item.auto && firstAuto >= 0) queue.add(firstAuto, item) else queue += item
+            // pedido de gente entra antes da playlist do SoundBeat e das músicas que o DJ automático escolheu
+            val corte = if (item.auto) -1 else queue.indexOfFirst { if (item.fundo) it.auto else it.fundo }
+            if (corte >= 0) queue.add(corte, item) else queue += item
             notifyUi()
         } else load(item, -1)
     }
@@ -617,7 +620,7 @@ object Hub {
     /** as mais curtidas sobem (o DJ automático fica sempre no fim) */
     fun likeReorder(g: String) = runOnWorker {
         inSession(sessionFor(g)) {
-            val sorted = queue.sortedWith(compareBy<Item> { if (it.auto) 1 else 0 }.thenByDescending { it.likes })
+            val sorted = queue.sortedWith(compareBy<Item> { if (it.auto) 2 else if (it.fundo) 1 else 0 }.thenByDescending { it.likes })
             if (sorted != queue.toList()) { queue.clear(); queue.addAll(sorted) }
             notifyUi()
         }
@@ -646,6 +649,13 @@ object Hub {
     fun removeQueued(i: Int) = runOnWorker { if (i in queue.indices) { queue.removeAt(i); notifyUi() } }
     fun playQueued(i: Int) = runOnWorker { if (i in queue.indices) load(queue.removeAt(i), -1) }
     fun clearQueue() = runOnWorker { queue.clear(); notifyUi() }
+    /** o SoundBeat trocou de música/playlist: limpa a fila, mas na festa os pedidos dos amigos ficam */
+    fun limpaFundo() = runOnWorker {
+        if (Party.on && active.group == Party.group) queue.removeAll { it.fundo || it.by == null } else queue.clear()
+        notifyUi()
+    }
+    /** quantos pedidos de gente estão esperando na festa */
+    val pedidos: Int get() = if (Party.on && active.group == Party.group) queue.count { !it.fundo && it.by != null } else 0
     fun hasNext(): Boolean = (currentIndex >= 0 && currentIndex + 1 < tracks.size) || queue.isNotEmpty()
 
     // ---------------------------------------------------------------- recentes (continuar de onde parou)
