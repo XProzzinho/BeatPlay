@@ -23,7 +23,7 @@ import java.net.Socket
 import java.time.Duration
 import java.util.concurrent.CopyOnWriteArrayList
 
-/** anúncios: o SB Painel põe as imagens, e cada troca de música manda um pra TV e segura a música 10 segundos */
+/** anúncios: o SB Painel põe as imagens, e cada troca de música manda um pra TV, sem atrasar a música */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class AnuncioTest {
@@ -71,7 +71,7 @@ class AnuncioTest {
         }
         val um = toca("aaaaaaaaaaa"); val dois = toca("bbbbbbbbbbb"); val tres = toca("ccccccccccc")
         assertEquals(listOf(ids[0], ids[1], ids[0]), listOf(um, dois, tres).map { it.optString("anuncio") })
-        assertTrue("esperou ${um.getLong("espera")}", um.getLong("espera") in 9_500..12_000)
+        assertTrue("a música atrasou: ${um.getLong("espera")}", um.getLong("espera") < 8_000)
 
         // um parado: só passa o outro. Sem nenhum: volta ao normal
         pede(Bundle().apply { putString("acao", "liga"); putString("id", ids[0]); putBoolean("ativo", false) })

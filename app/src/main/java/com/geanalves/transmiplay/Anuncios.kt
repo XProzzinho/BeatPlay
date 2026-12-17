@@ -6,15 +6,15 @@ import java.io.File
 import java.io.InputStream
 
 /**
- * Anúncios (imagens) que cobrem a TV enquanto a próxima música carrega.
+ * Anúncios (imagens) que cobrem a TV na passagem de uma música pra outra, e pequenos no canto durante o vídeo (a TV cuida disso).
  * O dono escolhe no SB Painel: pela internet pra todos os aparelhos ([Nuvem]), ou só neste celular pelo RemoteService.
  */
 object Anuncios {
     class Anuncio(val id: String, val ativo: Boolean)
 
     const val MAX = 20
-    /** quanto tempo o anúncio fica na tela (a música começa quando ele sai) */
-    const val TEMPO_MS = 10_000L
+    /** quanto tempo o anúncio fica na tela (a música toca por baixo) */
+    const val TEMPO_MS = 8_000L
     private const val MAX_BYTES = 8L * 1024 * 1024
 
     private fun prefs() = Hub.app.getSharedPreferences("transmiplay", android.content.Context.MODE_PRIVATE)
