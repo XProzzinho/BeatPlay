@@ -13,28 +13,28 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 
-/** Tema "Neon clean": fundo azul-noite, cartões escuros com borda fina e cores neon nos botões. */
+/** Tema igual ao do SoundBeat: fundo preto, cartões cinza-escuro, fonte Space Grotesk e azul em degradê. */
 object Neon {
     // fundo: branco gelado em degradê
-    val bgTop = Color.parseColor("#0B1230")
-    val bgMid = Color.parseColor("#070B1E")
-    val bgBottom = Color.parseColor("#050816")
+    val bgTop = Color.parseColor("#0C0C0C")
+    val bgMid = Color.parseColor("#0C0C0C")
+    val bgBottom = Color.parseColor("#0C0C0C")
     // cartões brancos com borda bem clarinha
-    val card = Color.parseColor("#0F1631")
-    val cardHi = Color.parseColor("#15204A")
-    val stroke = Color.parseColor("#222C55")
+    val card = Color.parseColor("#161616")
+    val cardHi = Color.parseColor("#1C1C1A")
+    val stroke = Color.parseColor("#2E2E2A")
     // os nomes antigos continuam, agora com as cores novas
-    val purple = Color.parseColor("#3B82F6")     // azul neon principal
-    val purple2 = Color.parseColor("#8B5CF6")    // roxo neon
-    val lilac = Color.parseColor("#7DB3FF")      // textos de destaque
-    val blue = Color.parseColor("#22D3EE")       // verde-água
+    val purple = Color.parseColor("#3B82F6")     // azul principal (igual ao SoundBeat)
+    val purple2 = Color.parseColor("#1D4ED8")    // azul forte (fim do degradê)
+    val lilac = Color.parseColor("#5AA9FF")      // textos de destaque
+    val blue = Color.parseColor("#38BDF8")       // azul-claro
     val green = Color.parseColor("#22C55E")
     val greenDark = Color.parseColor("#0C2418")
     val red = Color.parseColor("#F43F5E")
-    val soft = Color.parseColor("#93A0C4")       // texto secundário
-    val white = Color.parseColor("#EEF2FF")      // texto principal (claro)
+    val soft = Color.parseColor("#A3A39A")       // texto secundário
+    val white = Color.parseColor("#F5F5F0")      // texto principal (claro)
     val onAccent = Color.WHITE                   // texto em cima do azul
-    val track = Color.parseColor("#1B2550")
+    val track = Color.parseColor("#2E2E2A")
 
     fun dp(ctx: Context, v: Int) = (v * ctx.resources.displayMetrics.density).toInt()
 
@@ -57,7 +57,7 @@ object Neon {
     }
 
     fun buttonBg(ctx: Context, radius: Int = 26) = GradientDrawable(
-        GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(purple, purple2),
+        GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(Color.parseColor("#38BDF8"), purple, purple2),
     ).apply { cornerRadius = dp(ctx, radius).toFloat() }
 
     fun circle(color: Int, strokeColor: Int = 0, strokeW: Int = 0) = GradientDrawable().apply {
@@ -164,9 +164,9 @@ object Neon {
             val sw = width * 0.06f
             val r = RectF(sw, sw, width - sw, height - sw)
             p.strokeWidth = sw
-            p.color = Color.parseColor("#2A2463")
+            p.color = Color.parseColor("#1C1C1A")
             c.drawArc(r, 0f, 360f, false, p)
-            p.shader = android.graphics.SweepGradient(width / 2f, height / 2f, intArrayOf(purple2, Color.parseColor("#E879F9"), purple2), null)
+            p.shader = android.graphics.SweepGradient(width / 2f, height / 2f, intArrayOf(purple2, Color.parseColor("#38BDF8"), purple2), null)
             c.drawArc(r, -90f, 360f * progress.coerceIn(0f, 1f), false, p)
             p.shader = null
         }
