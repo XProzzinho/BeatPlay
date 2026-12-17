@@ -46,7 +46,7 @@ class OrbitView(ctx: Context) : View(ctx) {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val txt = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.WHITE; textAlign = Paint.Align.CENTER
-        typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+        typeface = Fonte.de(ctx, 700) ?: Typeface.create("sans-serif-medium", Typeface.BOLD)
     }
     private val tvIcon = context.getDrawable(R.drawable.ic_tv)!!.mutate()
     private val speakerIcon = context.getDrawable(R.drawable.ic_speaker)!!.mutate()
@@ -84,7 +84,7 @@ class OrbitView(ctx: Context) : View(ctx) {
 
         // órbita pontilhada
         p.style = Paint.Style.STROKE; p.strokeWidth = 1 * dp
-        p.color = Color.parseColor("#2A3A75")
+        p.color = Color.parseColor("#2E2E2A")
         p.pathEffect = DashPathEffect(floatArrayOf(3 * dp, 7 * dp), 0f)
         c.drawCircle(cx, cy, orbitR, p)
         p.pathEffect = null

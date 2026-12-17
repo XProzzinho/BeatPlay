@@ -114,7 +114,7 @@ class MainActivity : Activity() {
         TransmitService.start(this)
         Hub.start(applicationContext)
         source = getPreferences(MODE_PRIVATE).getInt("source", -1)
-        setContentView(buildUi())
+        setContentView(buildUi()); Fonte.liga(this)
         PhoneYt.attach(root) // YouTube também no celular ("Este celular")
         if (savedInstanceState == null && intent?.action == Intent.ACTION_MAIN) showSplash()
         if (Build.VERSION.SDK_INT >= 33 &&
@@ -355,7 +355,7 @@ class MainActivity : Activity() {
         wifiPill.addView(check, LinearLayout.LayoutParams(d(34), d(34)))
         val wcol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(d(12), 0, 0, 0) }
         wifiTitle = t("Rede Wi-Fi conectada", 15f, Color.parseColor("#4ADE80"), true)
-        wifiSub = t("", 12f, Color.parseColor("#A7B4D6"))
+        wifiSub = t("", 12f, Color.parseColor("#A3A39A"))
         wcol.addView(wifiTitle); wcol.addView(wifiSub)
         wifiPill.addView(wcol)
         c.addView(wifiPill, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = d(4) })
@@ -407,7 +407,7 @@ class MainActivity : Activity() {
             setHintTextColor(Neon.soft); setTextColor(Neon.white)
             inputType = InputType.TYPE_TEXT_VARIATION_URI
             isSingleLine = true
-            background = Neon.cardBg(this@MainActivity, Color.parseColor("#0A1028"), 12)
+            background = Neon.cardBg(this@MainActivity, Color.parseColor("#0C0C0C"), 12)
             setPadding(d(12), d(12), d(12), d(12))
         }
         linkPanel.addView(linkInput, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = d(10); bottomMargin = d(10) })
@@ -522,7 +522,7 @@ class MainActivity : Activity() {
     /** cor neon de cada botão de "O que transmitir?" */
     private fun corFonte(k: Any?) = when (k) {
         4 -> Color.parseColor("#38BDF8")   // modo festa: azul
-        1 -> Color.parseColor("#A78BFA")   // vídeos: roxo
+        1 -> Color.parseColor("#5AA9FF")   // vídeos: roxo
         0 -> Color.parseColor("#FB7185")   // link: rosa
         2 -> Color.parseColor("#34D399")   // som: verde
         3 -> Color.parseColor("#FBBF24")   // espelhar: amarelo
@@ -670,7 +670,7 @@ class MainActivity : Activity() {
         syncCard = t("", 13f, Color.parseColor("#67E8F9"), true).apply {
             setOnClickListener { showMicSync() }
             gravity = Gravity.CENTER
-            background = Neon.cardBg(this@MainActivity, Color.parseColor("#0C2733"), 20, 0, 0)
+            background = Neon.cardBg(this@MainActivity, Color.parseColor("#0B1A4A"), 20, 0, 0)
             setPadding(d(16), d(9), d(16), d(9))
         }
         ctrlActive.addView(FrameLayout(this).apply {
@@ -832,7 +832,7 @@ class MainActivity : Activity() {
         wifiTitle.text = if (ok) "Rede Wi-Fi conectada" else "Sem Wi-Fi"
         wifiTitle.setTextColor(if (ok) Color.parseColor("#4ADE80") else Color.parseColor("#FCA5A5"))
         wifiSub.text = sub
-        wifiSub.setTextColor(if (ok) Color.parseColor("#A7B4D6") else Color.parseColor("#F87171"))
+        wifiSub.setTextColor(if (ok) Color.parseColor("#A3A39A") else Color.parseColor("#F87171"))
         (wifiPill.getChildAt(0) as ImageView).apply {
             setImageResource(if (ok) R.drawable.ic_check else R.drawable.ic_close)
             background = Neon.circle(if (ok) Neon.green else Neon.red)
@@ -1563,7 +1563,7 @@ class MainActivity : Activity() {
         val search = EditText(this).apply {
             hint = "Procurar canal ou grupo"; isSingleLine = true
             setHintTextColor(Neon.soft); setTextColor(Neon.white)
-            background = Neon.cardBg(this@MainActivity, Color.parseColor("#0A1028"), 12)
+            background = Neon.cardBg(this@MainActivity, Color.parseColor("#0C0C0C"), 12)
             setPadding(d(12), d(10), d(12), d(10))
         }
         box.addView(search, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = d(8) })
@@ -1739,7 +1739,7 @@ class MainActivity : Activity() {
         }
         if (micStatus.isNotBlank()) {
             body.addView(t(micStatus, 14f, Color.parseColor("#93C5FD"), true).apply {
-                background = Neon.cardBg(this@MainActivity, Color.parseColor("#111B3D"), 12, Color.parseColor("#1E3A8A"), 1)
+                background = Neon.cardBg(this@MainActivity, Color.parseColor("#161616"), 12, Color.parseColor("#1E3A8A"), 1)
                 setPadding(d(12), d(10), d(12), d(10))
             }, lp(14))
         }
@@ -2050,7 +2050,7 @@ class MainActivity : Activity() {
         }
         val img = ImageView(this).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
-            setBackgroundColor(0xFFE2E8F0.toInt())
+            setBackgroundColor(0xFF1C1C1A.toInt())
             clipToOutline = true
             outlineProvider = object : android.view.ViewOutlineProvider() {
                 override fun getOutline(v: View, o: android.graphics.Outline) { o.setRoundRect(0, 0, v.width, v.height, d(10).toFloat()) }
