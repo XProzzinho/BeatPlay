@@ -71,6 +71,20 @@ class NuvemTest {
         assertEquals(3, baixados.size)
         assertEquals(5, Anuncios.arquivo("meu")!!.length().toInt())
 
+        // canto do vídeo: sem nenhum próprio usa os da tela cheia; com um só desse cliente, é só ele (e não vai pra tela cheia)
+        fun cantos() = Anuncios.msgLista().getJSONArray("cantos").let { a -> (0 until a.length()).map { a.getString(it) } }
+        assertEquals(listOf("meu", "geral1", "geral2"), cantos())
+        docs["clientes/${Nuvem.id}"] = doc("anuncios" to lista("meu"), "cantos" to lista("outro"))
+        assertTrue(Nuvem.sincroniza())
+        assertEquals(listOf("outro"), cantos())
+        assertEquals(listOf("meu", "geral1", "geral2"), Nuvem.ativos())
+        assertEquals(4, Anuncios.msgLista().getJSONArray("ids").length())
+        // parou o do canto: o canto fica vazio, não volta pros da tela cheia
+        docs["clientes/${Nuvem.id}"] = doc("anuncios" to lista("meu"), "cantos" to lista("outro"), "parados" to lista("outro"))
+        assertTrue(Nuvem.sincroniza()); assertTrue(cantos().isEmpty())
+        docs["clientes/${Nuvem.id}"] = doc("anuncios" to lista("meu"))
+        assertTrue(Nuvem.sincroniza()); assertEquals(3, cantos().size)
+
         // sem internet: continua com os últimos
         ss.close(); assertFalse(Nuvem.sincroniza())
         assertEquals(listOf("meu", "geral1", "geral2"), Nuvem.ativos())
