@@ -8,6 +8,15 @@ jobs:
   testes:
     runs-on: ubuntu-latest
     steps:
+      # diz se os anúncios pela internet estão prontos, sem mostrar o ID do projeto
+      - name: Conferir Firebase
+        env:
+          P: ${{ secrets.FIREBASE_PROJECT_ID }}
+        run: |
+          if [ -z "$P" ]; then echo "::warning::Falta o Secret FIREBASE_PROJECT_ID neste repositório."; exit 0; fi
+          b="https://firestore.googleapis.com/v1/projects/$P/databases/(default)/documents"
+          ver() { curl -s -o /dev/null -m 20 -w '%{http_code}' "$b/$1" || true; }
+          echo "FIREBASE_PROJECT_ID existe. config=$(ver config/app) anuncios=$(ver anuncios/teste) (404 ou 200 = regras novas no ar; 403 = falta publicar as regras)"
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with:
