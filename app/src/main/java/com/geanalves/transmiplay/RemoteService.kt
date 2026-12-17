@@ -14,6 +14,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 /**
  * Porta pro SoundBeat (app de música): ele manda as músicas e os comandos,
  * o BeatPlay toca nas TVs e devolve o que está tocando.
+ * O SB Painel usa a mesma porta pra escolher o estilo da festa na TV.
  * Só apps assinados com a mesma chave conseguem usar (permissão "signature").
  */
 class RemoteService : Service() {
@@ -30,6 +31,10 @@ class RemoteService : Service() {
                 OLA -> m.replyTo?.let { if (it !in clients) clients += it; sendState() }
                 TCHAU -> m.replyTo?.let { clients.remove(it) }
                 CMD -> comando(m.data ?: Bundle())
+                ESTILO -> {   // com "estilo" troca; sem, só pergunta. Sempre responde com a lista e o que está valendo
+                    m.data?.getString("estilo")?.let { Party.setStyle(it) }
+                    m.replyTo?.let { mandaEstilos(it) }
+                }
             }
         }
     })
@@ -95,6 +100,16 @@ class RemoteService : Service() {
         ui.postDelayed({ sendState() }, 300)
     }
 
+    private fun mandaEstilos(para: Messenger) {
+        val d = Bundle().apply {
+            putString("estilo", Party.style)
+            putStringArrayList("chaves", ArrayList(Party.STYLES.map { it.first }))
+            putStringArrayList("nomes", ArrayList(Party.STYLES.map { it.second }))
+            putStringArrayList("descricoes", ArrayList(Party.STYLES.map { it.third }))
+        }
+        try { para.send(Message.obtain(null, ESTILOS).apply { data = d }) } catch (_: RemoteException) {}
+    }
+
     private fun sendState() {
         if (clients.isEmpty()) return
         val c = Hub.current
@@ -112,5 +127,5 @@ class RemoteService : Service() {
         }
     }
 
-    companion object { const val OLA = 1; const val TCHAU = 2; const val CMD = 3; const val ESTADO = 10 }
+    companion object { const val OLA = 1; const val TCHAU = 2; const val CMD = 3; const val ESTILO = 4; const val ESTADO = 10; const val ESTILOS = 11 }
 }
