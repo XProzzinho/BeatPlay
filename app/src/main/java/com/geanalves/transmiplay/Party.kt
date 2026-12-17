@@ -46,7 +46,7 @@ object Party {
     val group: String get() = prefs().getString("party_group", null)?.takeIf { it in Hub.groups } ?: Hub.active.group
     @Volatile var added = 0; private set
 
-    /** estilos da tela de festa na TV: chave, nome, descrição */
+    /** estilos da tela de festa na TV: chave, nome, descrição (quem escolhe é o dono, no SB Painel, pelo RemoteService) */
     val STYLES = listOf(
         Triple("balada", "🪩 Balada neon", "Neon rosa e azul piscando, chão quadriculado andando e o QR brilhando"),
         Triple("rodeio", "🤠 Sertanejo / rodeio", "Madeira, chapéu e varal de lampadinhas piscando"),
@@ -65,20 +65,10 @@ object Party {
     )
     val style: String get() = prefs().getString("party_style", "balada") ?: "balada"
     fun setStyle(s: String) {
+        if (STYLES.none { it.first == s }) return
         prefs().edit().putString("party_style", s).apply()
         Thread { try { pushToTvs() } catch (_: Exception) {} }.start()
         Hub.notifyUi()
-    }
-
-    /** amostra de cor de cada estilo (pros botões de escolher) */
-    fun swatch(key: String, r: Float): android.graphics.drawable.GradientDrawable {
-        val c = when (key) {
-            "neon" -> intArrayOf(0xFF0B0418.toInt(), 0xFFA855F7.toInt(), 0xFF22D3EE.toInt())
-            "laser" -> intArrayOf(0xFF030805.toInt(), 0xFF16A34A.toInt(), 0xFF4ADE80.toInt())
-            "claro" -> intArrayOf(0xFFF7FAFE.toInt(), 0xFFDBEAFE.toInt(), 0xFF2563EB.toInt())
-            else -> intArrayOf(0xFF050816.toInt(), 0xFFEC4899.toInt(), 0xFF3B82F6.toInt())
-        }
-        return android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR, c).apply { cornerRadius = r }
     }
 
     fun setOn(v: Boolean) {
@@ -274,6 +264,7 @@ object Party {
         "ogg", "opus" -> "audio/ogg"
         "flac" -> "audio/flac"
         "wav" -> "audio/wav"
+        "jpg" -> "image/jpeg"
         else -> "audio/mpeg"
     }
 

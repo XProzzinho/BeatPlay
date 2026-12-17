@@ -48,7 +48,10 @@ android {
     testOptions {
         unitTests.isReturnDefaultValues = true
         unitTests.isIncludeAndroidResources = true
-        unitTests.all { it.systemProperty("shots", System.getProperty("shots") ?: "") }
+        unitTests.all {
+            it.systemProperty("shots", System.getProperty("shots") ?: "")
+            it.setForkEvery(1)   // o Hub é um só por processo: cada classe de teste roda separada
+        }
     }
 }
 
