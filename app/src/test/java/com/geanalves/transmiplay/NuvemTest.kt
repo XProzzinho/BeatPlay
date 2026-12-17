@@ -85,6 +85,22 @@ class NuvemTest {
         docs["clientes/${Nuvem.id}"] = doc("anuncios" to lista("meu"))
         assertTrue(Nuvem.sincroniza()); assertEquals(3, cantos().size)
 
+        // o dono desmarcou o geral1 pra este cliente: os outros continuam
+        docs["clientes/${Nuvem.id}"] = doc("anuncios" to lista("meu"), "fora" to lista("geral1"))
+        assertTrue(Nuvem.sincroniza()); assertEquals(listOf("meu", "geral2"), Nuvem.ativos())
+        // um escolhido pra alguns clientes ("outro") chega por aqui, e para quando o dono para ele em todos
+        docs["clientes/${Nuvem.id}"] = doc("anuncios" to lista("meu", "outro"))
+        docs["config/anuncios"] = doc("gerais" to lista("geral1", "geral2"), "alguns" to lista("outro"))
+        assertTrue(Nuvem.sincroniza()); assertEquals(listOf("meu", "outro", "geral1", "geral2"), Nuvem.ativos())
+        docs["config/anuncios"] = doc("gerais" to lista("geral1", "geral2"), "alguns" to lista("outro"), "parados" to lista("outro"))
+        assertTrue(Nuvem.sincroniza()); assertEquals(listOf("meu", "geral1", "geral2"), Nuvem.ativos())
+        // canto escolhido só pra outros clientes: aqui o canto fica vazio
+        docs["clientes/${Nuvem.id}"] = doc("anuncios" to lista("meu"))
+        docs["config/anuncios"] = doc("gerais" to lista("geral1", "geral2"), "algunsCantos" to lista("outro"))
+        assertTrue(Nuvem.sincroniza()); assertTrue(cantos().isEmpty()); assertEquals(3, Nuvem.ativos().size)
+        docs["config/anuncios"] = doc("gerais" to lista("geral1", "geral2"))
+        assertTrue(Nuvem.sincroniza()); assertEquals(3, cantos().size)
+
         // sem internet: continua com os últimos
         ss.close(); assertFalse(Nuvem.sincroniza())
         assertEquals(listOf("meu", "geral1", "geral2"), Nuvem.ativos())
