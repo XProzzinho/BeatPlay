@@ -335,7 +335,7 @@ object Party {
                     return
                 }
                 if (pedido.isBlank() && mais.isNullOrBlank()) { json(out, JSONObject().put("erro", "Fala qual música você quer"), "400 Bad Request"); return }
-                val page = try { MusicAi.festa(pedido, mais) } catch (_: Exception) { MusicAi.Page(emptyList(), null) }
+                val page = try { MusicAi.festa(pedido, mais, senhaOk(param(body, "pin"))) } catch (_: Exception) { MusicAi.Page(emptyList(), null) }
                 val list = page.list
                 if (list.isEmpty()) { json(out, JSONObject().put("erro", "Não achei essa música. Tenta com o nome do cantor junto."), "404 Not Found"); return }
                 val arr = org.json.JSONArray()

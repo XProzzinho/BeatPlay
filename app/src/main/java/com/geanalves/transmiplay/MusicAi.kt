@@ -39,7 +39,7 @@ object MusicAi {
     }
 
     /** procura no YouTube e devolve as melhores opções (sem ao vivo, sem vídeo enorme) */
-    fun search(query: String, max: Int = 5): List<Found> {
+    fun search(query: String, max: Int = 5, longos: Boolean = false): List<Found> {
         val c = URL("https://www.youtube.com/results?hl=pt-BR&gl=BR&search_query=" + URLEncoder.encode(query, "UTF-8"))
             .openConnection() as HttpURLConnection
         c.connectTimeout = 7000; c.readTimeout = 9000
@@ -48,7 +48,7 @@ object MusicAi {
         c.setRequestProperty("Accept-Language", "pt-BR,pt;q=0.9")
         c.setRequestProperty("Cookie", "CONSENT=YES+1; SOCS=CAI")
         val html = c.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }
-        return parse(html).take(max)
+        return parse(html).noTempo(longos).take(max)
     }
 
     fun parse(html: String): List<Found> {
@@ -74,6 +74,10 @@ object MusicAi {
         return out.distinctBy { it.id }
     }
 
+    /** vídeo comum tem até 15 minutos; o administrador não tem limite de tempo */
+    private const val MAX_MS = 15 * 60_000L
+    private fun List<Found>.noTempo(longos: Boolean) = if (longos) this else filter { it.durMs <= MAX_MS }
+
     /** página da busca + "senha" pra pedir a próxima página ao YouTube */
     class Page(val list: List<Found>, val next: String?)
 
@@ -97,7 +101,7 @@ object MusicAi {
         return try { JSONObject(html.substring(b, end)) } catch (_: Exception) { null }
     }
 
-    fun searchPage(query: String): Page {
+    fun searchPage(query: String, longos: Boolean = false): Page {
         val c = URL("https://www.youtube.com/results?hl=pt-BR&gl=BR&search_query=" + URLEncoder.encode(query, "UTF-8"))
             .openConnection() as HttpURLConnection
         c.connectTimeout = 7000; c.readTimeout = 9000
@@ -105,13 +109,13 @@ object MusicAi {
         c.setRequestProperty("Accept-Language", "pt-BR,pt;q=0.9")
         c.setRequestProperty("Cookie", "CONSENT=YES+1; SOCS=CAI")
         val html = c.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }
-        val root = rootOf(html) ?: return Page(parse(html), null)
+        val root = rootOf(html) ?: return Page(parse(html).noTempo(longos), null)
         val out = mutableListOf<Found>(); walk(root, out)
-        return Page(out.distinctBy { it.id }, token(root))
+        return Page(out.distinctBy { it.id }.noTempo(longos), token(root))
     }
 
     /** pede ao YouTube mais resultados da mesma busca (rolando a lista) */
-    fun morePage(next: String): Page {
+    fun morePage(next: String, longos: Boolean = false): Page {
         val c = URL("https://www.youtube.com/youtubei/v1/search?prettyPrint=false").openConnection() as HttpURLConnection
         c.connectTimeout = 7000; c.readTimeout = 9000
         c.requestMethod = "POST"; c.doOutput = true
@@ -127,21 +131,21 @@ object MusicAi {
         c.outputStream.use { it.write(body.toString().toByteArray()) }
         val root = JSONObject(c.inputStream.use { it.readBytes().toString(Charsets.UTF_8) })
         val out = mutableListOf<Found>(); walk(root, out)
-        return Page(out.distinctBy { it.id }, token(root))
+        return Page(out.distinctBy { it.id }.noTempo(longos), token(root))
     }
 
     private const val UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
 
-    /** busca da festa: primeira página (q) ou a próxima (next) */
-    fun festa(raw: String?, next: String?): Page {
+    /** busca da festa: primeira página (q) ou a próxima (next). longos = administrador (vídeo de qualquer tamanho) */
+    fun festa(raw: String?, next: String?, longos: Boolean = false): Page {
         val p = if (!next.isNullOrBlank()) {
             // página só com vídeos longos/ao vivo vem vazia: pula pra próxima (até 3 vezes)
-            var pg = morePage(next); var n = 0
-            while (pg.list.isEmpty() && pg.next != null && n++ < 3) pg = morePage(pg.next!!)
+            var pg = morePage(next, longos); var n = 0
+            while (pg.list.isEmpty() && pg.next != null && n++ < 3) pg = morePage(pg.next!!, longos)
             pg
         } else {
             val q = clean(raw ?: ""); if (q.isBlank()) return Page(emptyList(), null)
-            searchPage(q).let { if (it.list.isEmpty()) searchPage("$q música") else it }
+            searchPage(q, longos).let { if (it.list.isEmpty()) searchPage("$q música", longos) else it }
         }
         synchronized(seen) { p.list.forEach { seen[it.id] = it }; while (seen.size > 300) seen.remove(seen.keys.first()) }
         return p
@@ -180,7 +184,7 @@ object MusicAi {
             ?: v.optJSONObject("title")?.optString("simpleText") ?: return null
         val len = v.optJSONObject("lengthText")?.optString("simpleText") ?: return null // sem duração = ao vivo
         val ms = len.split(':').fold(0L) { acc, p -> acc * 60 + (p.toLongOrNull() ?: 0) } * 1000
-        if (ms <= 0 || ms > 15 * 60_000) return null // pula vídeo de horas (coletâneas)
+        if (ms <= 0) return null
         val ch = v.optJSONObject("ownerText")?.optJSONArray("runs")?.optJSONObject(0)?.optString("text") ?: ""
         val views = v.optJSONObject("shortViewCountText")?.let { it.optString("simpleText").ifBlank { it.optJSONArray("runs")?.let { r -> (0 until r.length()).joinToString("") { i -> r.optJSONObject(i).optString("text") } } ?: "" } }
             ?: v.optJSONObject("viewCountText")?.optString("simpleText") ?: ""
