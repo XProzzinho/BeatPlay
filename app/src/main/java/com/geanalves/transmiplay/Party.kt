@@ -286,6 +286,15 @@ object Party {
             send(out, "200 OK", "text/html; charset=utf-8", html)
             return
         }
+        // a fonte do SoundBeat (Space Grotesk) pra página da festa
+        if (path.startsWith("/festa/fonte/")) {
+            val nome = path.substringAfterLast('/')
+            if (nome in setOf("SpaceGrotesk-Regular.ttf", "SpaceGrotesk-Medium.ttf", "SpaceGrotesk-Bold.ttf")) {
+                val f = Hub.app.assets.open("fonts/$nome").use { it.readBytes() }
+                send(out, "200 OK", "font/ttf", f)
+            } else send(out, "404 Not Found", "text/plain", ByteArray(0))
+            return
+        }
         if (!on) { json(out, JSONObject().put("on", false).put("erro", "O modo festa está desligado no celular."), "403 Forbidden"); return }
         when (path) {
             "/festa/estado" -> {
