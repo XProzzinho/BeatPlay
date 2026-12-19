@@ -144,6 +144,9 @@ object Party {
     private val played = LinkedHashMap<String, Long>()                     // música -> quando tocou
     private val people = LinkedHashMap<String, Int>()                      // nome -> quantas pediu (na festa de hoje)
     private val bestLiked = LinkedHashMap<String, Int>()                   // música -> mais curtidas que teve
+    /** as músicas mais pedidas da festa (página da festa: "Top músicas") */
+    private class Pedida(val item: Hub.Item, var vezes: Int)
+    private val pedidas = LinkedHashMap<String, Pedida>()
     private const val REPEAT_MS = 45 * 60_000L
 
     private fun keyOf(it: Hub.Item) = if (it.kind == "youtube") "yt:${it.url}" else it.url
@@ -174,6 +177,11 @@ object Party {
         guard(item, idOf(by, ip), admin)?.let { return it }
         synchronized(who) { who[item] = idOf(by, ip) }
         if (by != null) synchronized(people) { people[by] = (people[by] ?: 0) + 1 }
+        synchronized(pedidas) {
+            val k = keyOf(item)
+            pedidas[k]?.let { it.vezes++ } ?: run { pedidas[k] = Pedida(item, 1) }
+            if (pedidas.size > 300) pedidas.remove(pedidas.entries.minByOrNull { it.value.vezes }!!.key)
+        }
         Hub.enqueueIn(group, item)
         justAdded(item)
         return null
@@ -309,6 +317,15 @@ object Party {
                     .put("now", s.current?.let { JSONObject().put("title", it.title).put("by", it.by ?: "").put("playing", s.playing).put("thumb", thumbOf(it))
                         .put("pos", s.position()).put("dur", it.durMs) })
                     .put("queue", q))
+            }
+            "/festa/top" -> {
+                // top músicas pedidas e ranking de quem mais pediu
+                val ms = synchronized(pedidas) { pedidas.values.sortedByDescending { it.vezes }.take(20).map { it.item to it.vezes } }
+                val ps = synchronized(people) { people.entries.sortedByDescending { it.value }.take(20).map { it.key to it.value } }
+                json(out, JSONObject().put("ok", true)
+                    .put("musicas", JSONArray().apply { ms.forEach { (it, c) -> put(JSONObject().put("title", it.title).put("thumb", thumbOf(it)).put("c", c)
+                        .put("yt", if (it.kind == "youtube") it.url else "")) } })
+                    .put("pessoas", JSONArray().apply { ps.forEach { (n, c) -> put(JSONObject().put("n", n).put("c", c)) } }))
             }
             "/festa/sugestoes" -> {
                 if (method == "POST") param(readBody(inp, bodyLen.coerceAtMost(1024)), "q")?.take(60)?.let { contaBusca(it) }
