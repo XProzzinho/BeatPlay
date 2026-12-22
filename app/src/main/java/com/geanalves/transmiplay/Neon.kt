@@ -24,10 +24,10 @@ object Neon {
     val cardHi = Color.parseColor("#1C1C1A")
     val stroke = Color.parseColor("#2E2E2A")
     // os nomes antigos continuam, agora com as cores novas
-    val purple = Color.parseColor("#3B82F6")     // azul principal (igual ao SoundBeat)
-    val purple2 = Color.parseColor("#1D4ED8")    // azul forte (fim do degradê)
-    val lilac = Color.parseColor("#5AA9FF")      // textos de destaque
-    val blue = Color.parseColor("#38BDF8")       // azul-claro
+    val purple = Color.parseColor("#EF4444")     // azul principal (igual ao SoundBeat)
+    val purple2 = Color.parseColor("#B91C1C")    // azul forte (fim do degradê)
+    val lilac = Color.parseColor("#FF7A8A")      // textos de destaque
+    val blue = Color.parseColor("#FB7185")       // azul-claro
     val green = Color.parseColor("#22C55E")
     val greenDark = Color.parseColor("#0C2418")
     val red = Color.parseColor("#F43F5E")
@@ -57,7 +57,7 @@ object Neon {
     }
 
     fun buttonBg(ctx: Context, radius: Int = 26) = GradientDrawable(
-        GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(Color.parseColor("#38BDF8"), purple, purple2),
+        GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(Color.parseColor("#FB7185"), purple, purple2),
     ).apply { cornerRadius = dp(ctx, radius).toFloat() }
 
     fun circle(color: Int, strokeColor: Int = 0, strokeW: Int = 0) = GradientDrawable().apply {
@@ -166,7 +166,7 @@ object Neon {
             p.strokeWidth = sw
             p.color = Color.parseColor("#1C1C1A")
             c.drawArc(r, 0f, 360f, false, p)
-            p.shader = android.graphics.SweepGradient(width / 2f, height / 2f, intArrayOf(purple2, Color.parseColor("#38BDF8"), purple2), null)
+            p.shader = android.graphics.SweepGradient(width / 2f, height / 2f, intArrayOf(purple2, Color.parseColor("#FB7185"), purple2), null)
             c.drawArc(r, -90f, 360f * progress.coerceIn(0f, 1f), false, p)
             p.shader = null
         }

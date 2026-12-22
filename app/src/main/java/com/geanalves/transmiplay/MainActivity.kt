@@ -520,8 +520,8 @@ class MainActivity : Activity() {
 
     /** cor neon de cada botão de "O que transmitir?" */
     private fun corFonte(k: Any?) = when (k) {
-        4 -> Color.parseColor("#38BDF8")   // modo festa: azul
-        1 -> Color.parseColor("#5AA9FF")   // vídeos: roxo
+        4 -> Color.parseColor("#FB7185")   // modo festa: azul
+        1 -> Color.parseColor("#FF7A8A")   // vídeos: roxo
         0 -> Color.parseColor("#FB7185")   // link: rosa
         2 -> Color.parseColor("#34D399")   // som: verde
         3 -> Color.parseColor("#FBBF24")   // espelhar: amarelo
@@ -669,7 +669,7 @@ class MainActivity : Activity() {
         syncCard = t("", 13f, Color.parseColor("#67E8F9"), true).apply {
             setOnClickListener { showMicSync() }
             gravity = Gravity.CENTER
-            background = Neon.cardBg(this@MainActivity, Color.parseColor("#0B1A4A"), 20, 0, 0)
+            background = Neon.cardBg(this@MainActivity, Color.parseColor("#3A0A0F"), 20, 0, 0)
             setPadding(d(16), d(9), d(16), d(9))
         }
         ctrlActive.addView(FrameLayout(this).apply {
@@ -975,7 +975,7 @@ class MainActivity : Activity() {
         }
         val screen = FrameLayout(this).apply {
             background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(Color.parseColor("#06B6D4"), Color.parseColor("#2563EB"))).apply { cornerRadius = d(8).toFloat() }
+                intArrayOf(Color.parseColor("#06B6D4"), Color.parseColor("#DC2626"))).apply { cornerRadius = d(8).toFloat() }
         }
         screen.addView(Neon.icon(this, R.drawable.ic_tv, Color.WHITE, 8), FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         r.addView(screen, LinearLayout.LayoutParams(d(64), d(42)))
@@ -1174,7 +1174,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER; background = Neon.neonBg(this@MainActivity, cor, 16, true)
             setPadding(0, d(12), 0, d(12)); setOnClickListener { f() }
         }
-        bts.addView(bt("−", Color.parseColor("#60A5FA")) { aplica(vol - 10, false) }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        bts.addView(bt("−", Color.parseColor("#F87171")) { aplica(vol - 10, false) }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
         bts.addView(bt("🔇", Color.parseColor("#F43F5E")) { aplica(vol, !mudo) }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { marginStart = d(8); marginEnd = d(8) })
         bts.addView(bt("+", Color.parseColor("#34D399")) { aplica(vol + 10, false) }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
         box.addView(bts, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = d(12) })
@@ -1706,8 +1706,8 @@ class MainActivity : Activity() {
             body.addView(row, lp(8))
         }
         if (micStatus.isNotBlank()) {
-            body.addView(t(micStatus, 14f, Color.parseColor("#93C5FD"), true).apply {
-                background = Neon.cardBg(this@MainActivity, Color.parseColor("#161616"), 12, Color.parseColor("#1E3A8A"), 1)
+            body.addView(t(micStatus, 14f, Color.parseColor("#FCA5A5"), true).apply {
+                background = Neon.cardBg(this@MainActivity, Color.parseColor("#161616"), 12, Color.parseColor("#7F1D1D"), 1)
                 setPadding(d(12), d(10), d(12), d(10))
             }, lp(14))
         }

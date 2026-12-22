@@ -99,8 +99,8 @@ class SpeakerDialog(private val act: Activity, private val tv: Hub.TvConn) {
 
         // aviso que veio da TV
         if (tv.btMsg.isNotBlank()) {
-            body.addView(t(tv.btMsg, 14f, Color.parseColor("#93C5FD")).apply {
-                background = Neon.cardBg(act, Color.parseColor("#161616"), 12, Color.parseColor("#1E3A8A"), 1)
+            body.addView(t(tv.btMsg, 14f, Color.parseColor("#FCA5A5")).apply {
+                background = Neon.cardBg(act, Color.parseColor("#161616"), 12, Color.parseColor("#7F1D1D"), 1)
                 setPadding(d(12), d(10), d(12), d(10))
             }, lp(bottom = 12))
         }
@@ -193,8 +193,8 @@ class SpeakerDialog(private val act: Activity, private val tv: Hub.TvConn) {
     private fun deviceRow(name: String, state: String, onTap: () -> Unit): View {
         val r = LinearLayout(act).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            background = Neon.cardBg(act, if (state == "conectada") Color.parseColor("#0B1A4A") else Neon.card, 14,
-                if (state == "conectada") Color.parseColor("#1440A8") else Neon.stroke, 1)
+            background = Neon.cardBg(act, if (state == "conectada") Color.parseColor("#3A0A0F") else Neon.card, 14,
+                if (state == "conectada") Color.parseColor("#991B1B") else Neon.stroke, 1)
             setPadding(d(12), d(8), d(8), d(8))
         }
         r.addView(Neon.icon(act, R.drawable.ic_speaker, Neon.purple, 4), LinearLayout.LayoutParams(d(28), d(28)))
