@@ -299,7 +299,9 @@ object Hub {
         for (s in allSessions()) inSession(s) {
             val cur = current
             // passagem: quando falta pouco, já carrega a próxima por cima
-            if (cur != null && playing && !fadeStarted && !endedHandled && crossfade && cur.durMs > 30_000 && now() > baseAt) {
+            // com anúncio na vez, a passagem acontece sempre (mesmo com ela desligada): o anúncio cobre o fim
+            // do vídeo e a próxima música já começa a tocar por trás dele, sem silêncio
+            if (cur != null && playing && !fadeStarted && !endedHandled && (crossfade || Anuncios.temPra(active.group)) && cur.durMs > 30_000 && now() > baseAt) {
                 val next = if (currentIndex >= 0 && currentIndex + 1 < tracks.size) tracks[currentIndex + 1] else queue.firstOrNull()
                 if (next != null) {
                     val startup = if (next.kind == "youtube") 3500L + 1500L else 1200L + Proto.START_LEAD_MS
