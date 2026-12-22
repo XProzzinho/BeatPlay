@@ -71,7 +71,7 @@ object Anuncios {
 
     /** o vídeo do SoundMusic (o dono liga no painel): a TV mostra uma animação com o QR do link, revezando com as imagens */
     const val PROMO = "promo"
-    const val PROMO_MS = 15_500L
+    const val PROMO_MS = 9_000L
     private fun rodada(): List<String> {
         val imgs = valendo()
         if (Nuvem.promoLink().isBlank()) return imgs
