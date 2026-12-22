@@ -105,10 +105,44 @@ class MainActivity : Activity() {
     private lateinit var qualityRadios: List<Neon.Radio>
     private lateinit var versionText: TextView
 
+    private fun telaDescontinuado() {
+        try { stopService(Intent(this, TransmitService::class.java)) } catch (_: Exception) {}
+        val dp = resources.displayMetrics.density
+        fun d(v: Int) = (v * dp).toInt()
+        val col = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL; gravity = android.view.Gravity.CENTER
+            setPadding(d(28), d(40), d(28), d(40))
+            background = android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(android.graphics.Color.parseColor("#0B1630"), android.graphics.Color.parseColor("#050505")))
+        }
+        col.addView(android.widget.ImageView(this).apply {
+            setImageResource(R.drawable.soundmusic_logo); clipToOutline = true
+            outlineProvider = object : android.view.ViewOutlineProvider() { override fun getOutline(v: android.view.View, o: android.graphics.Outline) { o.setRoundRect(0, 0, v.width, v.height, d(26).toFloat()) } }
+        }, android.widget.LinearLayout.LayoutParams(d(110), d(110)).apply { bottomMargin = d(26) })
+        fun tx(t: String, sz: Float, cor: String, negrito: Boolean = false, emb: Int = 0) = android.widget.TextView(this).apply {
+            text = t; textSize = sz; setTextColor(android.graphics.Color.parseColor(cor)); gravity = android.view.Gravity.CENTER
+            if (negrito) setTypeface(typeface, android.graphics.Typeface.BOLD); setLineSpacing(0f, 1.15f)
+        }.also { col.addView(it, android.widget.LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = d(emb) }) }
+        tx("Agora é SoundMusic!", 26f, "#FFFFFF", true, 14)
+        tx("O BeatPlay foi descontinuado e não recebe mais atualizações.", 16f, "#C7D2FE", false, 18)
+        tx("Transmitir pra TV, modo festa, espelhar a tela, som do celular e DJ agora estão todos juntos dentro do SoundMusic, na aba SoundMusic TV.", 15f, "#E5E7EB", false, 22)
+        tx("Peça o SoundMusic pra pessoa que te mandou este aplicativo. Depois é só instalar e pode apagar o BeatPlay.", 16f, "#38BDF8", true, 30)
+        col.addView(android.widget.TextView(this).apply {
+            text = "Entendi"; textSize = 17f; setTextColor(android.graphics.Color.WHITE); gravity = android.view.Gravity.CENTER
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            background = android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(android.graphics.Color.parseColor("#38BDF8"), android.graphics.Color.parseColor("#1D4ED8"))).apply { cornerRadius = d(99).toFloat() }
+            setOnClickListener { finishAndRemoveTask() }
+        }, android.widget.LinearLayout.LayoutParams(d(220), d(54)))
+        setContentView(android.widget.ScrollView(this).apply { isFillViewport = true; addView(col) })
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.statusBarColor = Neon.bgTop
         window.navigationBarColor = Neon.bgBottom
+        // app descontinuado: tudo agora está dentro do SoundMusic
+        if (true) { telaDescontinuado(); return }
         // tema escuro: ícones claros nas barras do sistema
         TransmitService.start(this)
         Hub.start(applicationContext)
