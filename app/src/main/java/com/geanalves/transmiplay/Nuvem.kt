@@ -45,6 +45,9 @@ object Nuvem {
         (0 until a.length()).map { a.getString(it) }.filter { arquivo(it) != null }
     } catch (_: Exception) { emptyList() }
 
+    /** link do vídeo do SoundMusic (config/divulga com "video" ligado). Vazio = desligado */
+    fun promoLink(): String = prefs().getString("promo_link", "") ?: ""
+
     @Volatile private var rodando = false
     @Synchronized fun liga() {
         if (!ligado || rodando) return
@@ -66,6 +69,14 @@ object Nuvem {
             404 -> if (sinal(true)) ultimoSinal = Hub.now() else return false
             200 -> if (ultimoSinal == 0L || Hub.now() - ultimoSinal > SINAL_MS) { if (sinal(false)) ultimoSinal = Hub.now() }
             else -> return false
+        }
+        // o vídeo do SoundMusic: o dono liga no painel e escolhe o link do QR
+        val (codD, div) = req("GET", "/v1/$docs/config/divulga", null)
+        if (codD == 200 || codD == 404) {
+            val f = div.optJSONObject("fields")
+            val liga = f?.optJSONObject("video")?.optBoolean("booleanValue") == true
+            val link = if (liga) f?.optJSONObject("link")?.optString("stringValue").orEmpty() else ""
+            if (link != promoLink()) { prefs().edit().putString("promo_link", link).apply(); Hub.sendToAll(Anuncios.msgLista()) }
         }
         val (codG, gerais) = req("GET", "/v1/$docs/config/anuncios", null)
         if (codG != 200 && codG != 404) return false

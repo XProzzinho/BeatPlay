@@ -66,18 +66,28 @@ object Anuncios {
     fun msgLista(): JSONObject {
         val cheios = valendo(); val cantos = Nuvem.cantos() ?: cheios
         return JSONObject().put("t", "anuncios").put("ids", JSONArray((cheios + cantos).distinct())).put("cantos", JSONArray(cantos))
+            .put("promo", Nuvem.promoLink())
     }
 
-    /** tem anúncio pra passar nesse grupo? (só nas TVs com BeatTV) */
-    fun temPra(grupo: String): Boolean = Hub.tvs.any { it.enabled && it.group == grupo } && valendo().isNotEmpty()
+    /** o vídeo do SoundMusic (o dono liga no painel): a TV mostra uma animação com o QR do link, revezando com as imagens */
+    const val PROMO = "promo"
+    const val PROMO_MS = 15_500L
+    private fun rodada(): List<String> {
+        val imgs = valendo()
+        if (Nuvem.promoLink().isBlank()) return imgs
+        return if (imgs.isEmpty()) listOf(PROMO) else imgs.flatMap { listOf(PROMO, it) }
+    }
 
-    private val ultimo = HashMap<String, String>()
+    /** tem anúncio pra passar nesse grupo? (só nas TVs com Music TV) */
+    fun temPra(grupo: String): Boolean = Hub.tvs.any { it.enabled && it.group == grupo } && rodada().isNotEmpty()
+
+    private val vez = HashMap<String, Int>()
     /** o próximo da vez (um de cada vez, na ordem, e volta pro primeiro) */
     @Synchronized fun proximo(grupo: String): String? {
         if (!temPra(grupo)) return null
-        val ids = valendo().ifEmpty { return null }
-        val id = ids[(ids.indexOf(ultimo[grupo]) + 1) % ids.size]
-        ultimo[grupo] = id
-        return id
+        val ids = rodada().ifEmpty { return null }
+        val k = (vez[grupo] ?: -1) + 1
+        vez[grupo] = k
+        return ids[k % ids.size]
     }
 }

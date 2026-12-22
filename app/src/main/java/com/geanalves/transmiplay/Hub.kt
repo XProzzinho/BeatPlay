@@ -801,7 +801,7 @@ object Hub {
         val anuncio = if (comAnuncio) Anuncios.proximo(active.group) else null
         sendAll(loadMsg(item).apply {
             if (loadingFade) put("fade", FADE_MS)
-            if (anuncio != null) put("anuncio", anuncio).put("anuncioMs", Anuncios.TEMPO_MS)
+            if (anuncio != null) put("anuncio", anuncio).put("anuncioMs", if (anuncio == Anuncios.PROMO) Anuncios.PROMO_MS else Anuncios.TEMPO_MS)
         })
         sendAll(stateMsg())
         notifyUi()
