@@ -92,7 +92,7 @@ object Cast {
         }
         if (cur.kind == "youtube") {
             if (d.loaded != -1) { d.loaded = -1; d.stop() }
-            d.status = "YouTube só toca nas TVs com BeatTV"
+            d.status = "YouTube só toca nas TVs com Music TV"
             return
         }
         val want = s.playing && Hub.now() >= s.baseAt
