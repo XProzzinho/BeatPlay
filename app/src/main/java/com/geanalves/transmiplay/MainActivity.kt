@@ -1280,7 +1280,7 @@ class MainActivity : Activity() {
         partyBox.addView(r, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = d(8) })
     }
 
-    /** 👑 ADMINISTRADOR: senha própria, limite de músicas, Wi-Fi e travar as TVs */
+    /** 👑 ADMINISTRADOR: senha própria, limite de músicas e Wi-Fi */
     private fun adminBloco() {
         // ===== 👑 ADMINISTRADOR: tudo que é privado fica aqui dentro
         val adm = LinearLayout(this).apply {
@@ -1291,7 +1291,7 @@ class MainActivity : Activity() {
         }
         val ac = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         ac.addView(t("👑 Administrador", 15f, Neon.white, true))
-        ac.addView(t("Senha, limite de músicas, Wi-Fi e travar as TVs", 12f, Neon.soft))
+        ac.addView(t("Senha, limite de músicas e Wi-Fi", 12f, Neon.soft))
         adm.addView(ac, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
         adm.addView(t(if (adminAberto) "▲" else "▼", 15f, Color.parseColor("#FBBF24"), true))
         partyBox.addView(adm, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = d(10) })
@@ -1314,10 +1314,6 @@ class MainActivity : Activity() {
             }
             partySetting("📶 Wi-Fi da festa", "QR na TV que conecta o convidado no Wi-Fi. Cada rede tem o seu: troca sozinho conforme a rede do celular",
                 Party.wifiHere()?.optString("ssid")?.ifBlank { null } ?: "Configurar") { netWifiDialog() }
-            partySetting("📺 Travar as TVs", "Ninguém mexe no Music TV pelo controle nem pelo toque. Destravar: aqui ou ⬆⬆⬇⬇⬅➡⬅➡ no controle",
-                if (Hub.tvLock) "Travadas" else "Livres") {
-                Hub.setTvLock(!Hub.tvLock); partyKey = ""; renderParty()
-            }
         }    }
 
     // ================================================================== fila, recentes e canais

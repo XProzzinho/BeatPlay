@@ -194,7 +194,8 @@ object Hub {
 
 
     /** TVs travadas: ninguém mexe nelas pelo controle nem pelo toque */
-    val tvLock: Boolean get() = prefs().getBoolean("tv_lock", false)
+    /** a opção de travar as TVs saiu (dez/2026): nunca trava, e quem estava travada destrava sozinha */
+    val tvLock: Boolean get() = false
     fun setTvLock(on: Boolean) {
         prefs().edit().putBoolean("tv_lock", on).apply()
         tvs.forEach { it.send(JSONObject().put("t", "lock").put("on", on)) }
