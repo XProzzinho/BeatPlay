@@ -47,6 +47,9 @@ object Nuvem {
 
     /** link do vídeo do SoundMusic (config/divulga com "video" ligado). Vazio = desligado */
     fun promoLink(): String = prefs().getString("promo_link", "") ?: ""
+    /** o anúncio de baixar o app (feito no painel): também vai na tela da festa da TV */
+    fun divulgaId(): String = (prefs().getString("divulga_id", "") ?: "").takeIf { arquivo(it) != null } ?: ""
+    private var divulgaNovo = ""
 
     @Volatile private var rodando = false
     @Synchronized fun liga() {
@@ -77,6 +80,7 @@ object Nuvem {
             val liga = f?.optJSONObject("video")?.optBoolean("booleanValue") == true
             val link = if (liga) f?.optJSONObject("link")?.optString("stringValue").orEmpty() else ""
             if (link != promoLink()) { prefs().edit().putString("promo_link", link).apply(); Hub.sendToAll(Anuncios.msgLista()) }
+            divulgaNovo = f?.optJSONObject("anuncio")?.optString("stringValue").orEmpty().takeIf { valido(it) } ?: ""
         }
         val (codG, gerais) = req("GET", "/v1/$docs/config/anuncios", null)
         if (codG != 200 && codG != 404) return false
@@ -89,9 +93,10 @@ object Nuvem {
         val idsCanto = valendo("cantos", "cantos")
         // o dono usa anúncios de canto? então o canto só mostra esses, mesmo que nenhum seja pra cá
         val temCanto = listOf(cliente to "cantos", gerais to "cantos", gerais to "algunsCantos").any { (d, c) -> textos(d, c).isNotEmpty() }
-        val todos = (ids + idsCanto).distinct()
+        val todos = (ids + idsCanto + listOf(divulgaNovo).filter { it.isNotEmpty() }).distinct()
         var tudo = true
         for (a in todos) if (arquivo(a) == null && !baixa(a)) tudo = false
+        if (divulgaNovo != (prefs().getString("divulga_id", "") ?: "")) { prefs().edit().putString("divulga_id", divulgaNovo).apply(); Hub.sendToAll(Anuncios.msgLista()) }
         val novos = ids.filter { arquivo(it) != null }
         val novosCanto = if (temCanto) idsCanto.filter { arquivo(it) != null } else null
         if (novos != ativos() || novosCanto != cantos() || prefs().getString("anuncios_nuvem", null) == null) {

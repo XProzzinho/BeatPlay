@@ -66,7 +66,7 @@ object Anuncios {
     fun msgLista(): JSONObject {
         val cheios = valendo(); val cantos = Nuvem.cantos() ?: cheios
         return JSONObject().put("t", "anuncios").put("ids", JSONArray((cheios + cantos).distinct())).put("cantos", JSONArray(cantos))
-            .put("promo", Nuvem.promoLink())
+            .put("promo", Nuvem.promoLink()).put("divulga", Nuvem.divulgaId())
     }
 
     /** o vídeo do SoundMusic (o dono liga no painel): a TV mostra uma animação com o QR do link, revezando com as imagens */
