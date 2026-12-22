@@ -719,7 +719,7 @@ class MainActivity : Activity() {
             c.addView(LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL; background = Neon.cardBg(this@MainActivity); setPadding(d(14), d(14), d(14), d(14))
                 addView(t("Código deste aparelho: ${Nuvem.codigo}", 15f, Neon.white, true))
-                addView(t("Entre as músicas a TV mostra anúncios enviados pelo dono do BeatPlay. Fale esse código pra ele te achar e pôr os seus. " +
+                addView(t("Entre as músicas a TV mostra anúncios enviados pelo dono do Music Player. Fale esse código pra ele te achar e pôr os seus. " +
                     "O app envia só o modelo do celular, a versão e quantas TVs estão ligadas.", 12f, Neon.soft).apply { setPadding(0, d(4), 0, 0) })
             })
         }
@@ -744,8 +744,8 @@ class MainActivity : Activity() {
         more.addView(divider())
         more.addView(linkRow(R.drawable.ic_tv, "Ajustar atraso das TVs", null, card = false) { adjustDialog() })
         more.addView(divider())
-        more.addView(linkRow(R.drawable.ic_info, "Sobre o BeatPlay", null, card = false) {
-            info("Sobre o BeatPlay",
+        more.addView(linkRow(R.drawable.ic_info, "Sobre o Music Player", null, card = false) {
+            info("Sobre o Music Player",
                 "Versão ${versionName()}\n\nManda vídeos, músicas, sites e o som do celular para várias TVs ao mesmo tempo, " +
                     "tudo sincronizado. Nas TVs, use o app Music TV.\n\nFeito por Geanderson Alves.")
         })
@@ -1847,7 +1847,7 @@ class MainActivity : Activity() {
     private fun onUpdateClick() {
         if (Updater.needsPermission(this)) {
             info("Falta uma permissão",
-                "Pra atualizar sozinho, o Android precisa que você libere \"Instalar apps desconhecidos\" pro BeatPlay. " +
+                "Pra atualizar sozinho, o Android precisa que você libere \"Instalar apps desconhecidos\" pro Music Player. " +
                     "Na próxima tela, ligue a chave e volte.")
             Updater.openPermissionScreen(this)
             return

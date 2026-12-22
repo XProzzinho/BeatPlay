@@ -61,7 +61,7 @@ class TransmitService : Service() {
         fun buildNotification(ctx: Context, text: String): Notification {
             val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             if (Build.VERSION.SDK_INT >= 26) {
-                nm.createNotificationChannel(NotificationChannel(CHANNEL, "BeatPlay", NotificationManager.IMPORTANCE_LOW))
+                nm.createNotificationChannel(NotificationChannel(CHANNEL, "Music Player", NotificationManager.IMPORTANCE_LOW))
             }
             val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             val open = PendingIntent.getActivity(ctx, 0, Intent(ctx, MainActivity::class.java), flags)
@@ -70,7 +70,7 @@ class TransmitService : Service() {
             )
             val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(ctx, CHANNEL) else Notification.Builder(ctx)
             @Suppress("DEPRECATION")
-            return b.setContentTitle("BeatPlay")
+            return b.setContentTitle("Music Player")
                 .setContentText(text)
                 .setSmallIcon(android.R.drawable.ic_media_play)
                 .setContentIntent(open)
